@@ -1,2 +1,2 @@
 {% extends "handoff/base.html" %}{% block title %}{{ title }}{% endblock %}
-{% block content %}<h1>{{ title }}</h1><p role="alert">{{ message }}</p><a href="{% url 'home' %}">Return to workspaces</a>{% endblock %}
+{% block content %}<h1>{{ title }}</h1><p role="alert">{{ message }}</p>{% if reload_url %}<a href="{{ reload_url }}">Reload current record</a>{% else %}<a href="{% url 'home' %}">Return to workspaces</a>{% endif %}{% endblock %}

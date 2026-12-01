@@ -2,15 +2,17 @@ from collections import defaultdict
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .access import can_edit_draft, draft_for
+from .access import can_edit_draft, draft_for, has_editor_role
 from .drafts import StaleDraft, advance_draft, record_event
 from .models import Conflict, Criterion, Handoff, PocDisposition, Requirement, ScopeNote, Source
 from .readiness import validate_draft
+from .review_views import RevisionForm, closed_draft_conflict
 from .reviews import is_author
 from .scope_forms import ConflictForm, CriterionForm, NoteForm, PlanForm, PocForm, RequirementForm, draft_revisions
 
@@ -79,7 +81,11 @@ def scope_instance(handoff, kind, item_id, requirement_id, revision_id):
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
 def scope_form(request, workspace_id, handoff_id, kind, item_id=None, requirement_id=None, revision_id=None):
-    member, handoff = draft_for(request.user, workspace_id, handoff_id, write=True)
+    member, handoff = draft_for(request.user, workspace_id, handoff_id)
+    if not has_editor_role(member):
+        raise PermissionDenied
+    if not handoff.draft_open:
+        return closed_draft_conflict(request, handoff)
     # Dedicated routes carry the plan and POC context. Nested routes only admit their item types.
     if kind not in FORMS or (item_id and kind in ("plan", "poc")) or (requirement_id and kind not in ("criterion", "conflict", "note")):
         raise Http404
@@ -105,6 +111,38 @@ def scope_form(request, workspace_id, handoff_id, kind, item_id=None, requiremen
         title = f"{instance.item_id} · {title}"
     return render(request, "handoff/draft_form.html", {
         "member": member, "workspace": member.workspace, "handoff": handoff, "form": form, "title": title,
+        "remove_kind": kind if item_id and kind in ("requirement", "criterion", "note") else None,
         "action": "Save changes", "stale": status == 409, "scope_form": True,
         "scope_requirement": getattr(instance, "requirement", None), "poc_revision": getattr(instance, "revision", None) if kind == "poc" else None,
     }, status=status)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def remove_scope_item(request, workspace_id, handoff_id, kind, item_id):
+    member, handoff = draft_for(request.user, workspace_id, handoff_id)
+    if not has_editor_role(member):
+        raise PermissionDenied
+    if not handoff.draft_open:
+        return closed_draft_conflict(request, handoff)
+    if not handoff.pending_change or kind not in ("requirement", "criterion", "note"):
+        raise Http404
+    item = scope_instance(handoff, kind, item_id, None, None)
+    form = RevisionForm(request.POST if request.method == "POST" else None, initial={"expected_revision": handoff.revision})
+    if request.method == "POST" and form.is_valid():
+        try:
+            advance_draft(handoff, form.cleaned_data["expected_revision"])
+        except StaleDraft as exc:
+            form.add_error(None, str(exc))
+        else:
+            if kind == "requirement":
+                for criterion in item.criteria.all():
+                    record_event(handoff, request.user, "scope.item.removed", item_id=criterion.item_id)
+            record_event(handoff, request.user, "scope.item.removed", item_id=item.item_id)
+            item.delete()
+            messages.success(request, "Removed from the amendment draft. The accepted agreement retains the original item.")
+            return redirect("scope_matrix", workspace_id, handoff_id)
+    stale = bool(form.non_field_errors())
+    return render(request, "handoff/remove_scope.html", {"member": member, "workspace": member.workspace, "handoff": handoff,
+                  "item": item, "kind": kind, "form": form, "stale": stale}, status=409 if stale else 200)

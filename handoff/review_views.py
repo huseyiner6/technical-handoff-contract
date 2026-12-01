@@ -5,25 +5,37 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
+from .amendments import ChangeRequestForm, version_changes
 from .access import can_assign_team, draft_for, workspace_member
 from .deal_forms import MemberChoice
-from .drafts import StaleDraft, record_event
-from .models import ContractVersion, Membership, ReviewDecision
+from .drafts import StaleDraft, advance_draft, record_event
+from .models import ChangeRequest, ContractVersion, Membership, ReviewDecision
 from .reviews import (BlockedSubmission, InvitationClosed, ReviewConflict, current_reviewer, decide, invitation_targets,
                       is_author, issue_invite, live_invitations, retire, submit, version_for)
 from .snapshots import review_items, shared_snapshot
 
 
-def notice(request, title, message, status=409):
-    return render(request, "handoff/review_notice.html", {"title": title, "message": message}, status=status)
+def notice(request, title, message, status=409, *, reload_url=None):
+    return render(request, "handoff/review_notice.html", {"title": title, "message": message, "reload_url": reload_url}, status=status)
+
+
+def closed_draft_conflict(request, handoff):
+    """An assigned editor's form may have been overtaken by submission or acceptance."""
+    expected = request.POST.get("expected_revision")
+    if expected and expected != str(handoff.revision):
+        return notice(request, "Draft revision changed",
+                      f"The draft is closed at revision {handoff.revision}. Open the handoff to review its current version.",
+                      reload_url=reverse("handoff_detail", args=[handoff.workspace_id, handoff.pk]))
+    raise PermissionDenied
 
 
 class RevisionForm(forms.Form):
-    expected_revision = forms.IntegerField(min_value=1)
+    expected_revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 
 
 @login_required
@@ -39,7 +51,7 @@ def submit_candidate(request, workspace_id, handoff_id):
         return render(request, "handoff/submission_blocked.html", {"workspace": member.workspace, "handoff": handoff,
                       "blockers": exc.blockers, "can_edit": True}, status=422)
     except (StaleDraft, ReviewConflict) as exc:
-        return notice(request, "Submission unavailable", str(exc))
+        return notice(request, "Submission unavailable", str(exc), reload_url=reverse("handoff_detail", args=[workspace_id, handoff_id]))
     return redirect("version_detail", workspace_id, handoff_id, version.pk)
 
 
@@ -49,8 +61,13 @@ def draft_preview(request, workspace_id, handoff_id):
     member, handoff = draft_for(request.user, workspace_id, handoff_id)
     if not handoff.draft_open:
         raise Http404
-    return render(request, "handoff/review.html", {"workspace": member.workspace, "shared": shared_snapshot(handoff),
-                  "preview": True, "handoff_id": handoff_id, "draft_revision": handoff.revision})
+    shared = shared_snapshot(handoff)
+    context = {"workspace": member.workspace, "shared": shared, "preview": True, "handoff_id": handoff_id,
+               "draft_revision": handoff.revision}
+    if handoff.pending_change:
+        parent = handoff.current_version
+        context.update(change=handoff.pending_change, parent_number=parent.number, changes=version_changes(parent.shared, shared))
+    return render(request, "handoff/review.html", context)
 
 
 def manage_allowed(member, version):
@@ -86,6 +103,9 @@ def version_detail(request, workspace_id, handoff_id, version_id, token=None, pr
             if action == actions.WITHDRAW:
                 if not can_assign_team(member, version.handoff):
                     raise PermissionDenied
+                expected_state = request.POST.get("expected_state", states.INTERNAL)
+                if expected_state != version.state:
+                    raise ReviewConflict(f"This candidate is now in {version.get_state_display()}. Reload before withdrawing it.")
                 if version.state not in ContractVersion.ACTIVE:
                     raise ReviewConflict("This version has already left review.")
                 if not reason:
@@ -96,7 +116,7 @@ def version_detail(request, workspace_id, handoff_id, version_id, token=None, pr
         except ValueError as exc:
             reason_error = str(exc)
         except ReviewConflict as exc:
-            return notice(request, "Review closed", str(exc))
+            return notice(request, "Review closed", str(exc), reload_url=request.path)
         else:
             if member.is_guest and action == actions.CHANGES:
                 messages.success(request, f"Changes requested on {version.reference} for {item_id}. The handoff owner can now revise it.")
@@ -116,6 +136,14 @@ def version_detail(request, workspace_id, handoff_id, version_id, token=None, pr
         "items": review_items(version.shared, private) if can_approve or can_ack else [], "decisions": decisions,
         "can_withdraw": private is not None and can_assign_team(member, version.handoff) and version.state in ContractVersion.ACTIVE,
     }
+    if version.parent_id:
+        parent = version.parent if private is not None else ContractVersion.objects.only("shared", "number").get(pk=version.parent_id)
+        context.update(change=getattr(parent, "change_request", None), parent_number=parent.number,
+                       changes=version_changes(parent.shared, version.shared,
+                                               before_private=parent.internal if private is not None else None, after_private=private))
+    context["can_amend"] = (private is not None and is_author(member, version.handoff) and version.state == states.ACCEPTED
+                            and version.handoff.current_version_id == version.pk and not version.handoff.pending_change)
+    context["expected_state"] = version.state
     if private is not None and manage_allowed(member, version) and version.state in (states.CUSTOMER, states.ACCEPTED, states.SUPERSEDED):
         invites = {i.member_id: i for i in version.invitations.filter(revoked_at__isnull=True)}
         context["recipients"] = [(target, invites.get(target.pk)) for target in invitation_targets(version)]
@@ -176,7 +204,7 @@ def reassign_form(request, member, handoff, version):
     form = ReassignForm(request.POST if request.method == "POST" else None, handoff=handoff)
     if request.method == "POST" and form.is_valid():
         if form.cleaned_data["expected_revision"] != handoff.revision:
-            return notice(request, "Revision conflict", str(StaleDraft(handoff.revision)))
+            return notice(request, "Revision conflict", str(StaleDraft(handoff.revision)), reload_url=request.path)
         retire(version, member, ReviewDecision.Action.WITHDRAW, form.cleaned_data["reason"])
         handoff.lead = form.cleaned_data["lead"]
         handoff.customer_reviewer = form.cleaned_data["customer_reviewer"]
@@ -203,3 +231,39 @@ def review_queue(request, workspace_id):
     return render(request, "handoff/review_queue.html", {"member": member, "workspace": member.workspace,
                   "internal_reviews": internal, "invitations": invites})
 
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def start_amendment(request, workspace_id, handoff_id, version_id):
+    member, handoff = draft_for(request.user, workspace_id, handoff_id)
+    if not is_author(member, handoff):
+        raise PermissionDenied
+    version = get_object_or_404(handoff.versions, pk=version_id)
+    form = ChangeRequestForm(request.POST if request.method == "POST" else None,
+                             predecessor=version, revision=handoff.revision)
+    deal_url = reverse("handoff_detail", args=[workspace_id, handoff_id])
+    if version.pk != handoff.current_version_id or version.state != ContractVersion.State.ACCEPTED:
+        return notice(request, "Baseline changed", f"Open the handoff to review the current baseline and revision {handoff.revision}.",
+                      reload_url=deal_url)
+    if handoff.pending_change:
+        return notice(request, "Amendment already started",
+                      f"Open the existing amendment at revision {handoff.revision} to reapply your changes.", reload_url=deal_url)
+    stale = False
+    if request.method == "POST" and form.is_valid():
+        try:
+            advance_draft(handoff, form.cleaned_data["expected_revision"])
+        except StaleDraft as exc:
+            form.add_error(None, str(exc))
+            stale = True
+        else:
+            change = ChangeRequest.objects.create(predecessor=version, requester=request.user, requester_name=member.display_name,
+                                                  rationale=form.cleaned_data["rationale"], impact=form.cleaned_data["impact"],
+                                                  affected_ids=list(dict.fromkeys(form.cleaned_data["affected_ids"])))
+            record_event(handoff, request.user, "amendment.requested", version_ref=version.reference, item_id=f"CR-{change.pk}")
+            messages.success(request, f"Amendment draft opened from {version.reference}. Edit the affected scope and submit it for review.")
+            return redirect(deal_url)
+    return render(request, "handoff/draft_form.html", {"workspace": member.workspace, "member": member, "handoff": handoff,
+                  "form": form, "stale": stale, "title": f"Change request against {version.reference}",
+                  "action": "Create amendment draft"}, status=409 if stale else 200)

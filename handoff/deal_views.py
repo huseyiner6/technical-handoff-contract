@@ -10,7 +10,7 @@ from .access import can_assign_team, can_edit_draft, draft_for, has_editor_role,
 from .deal_forms import EvidenceForm, HandoffForm
 from .drafts import StaleDraft, advance_draft, record_event
 from .models import Handoff, Membership, Source
-from .review_views import reassign_form
+from .review_views import closed_draft_conflict, reassign_form
 from .reviews import is_author, live_invitations
 
 
@@ -39,8 +39,12 @@ def handoff_form(request, workspace_id, handoff_id=None):
         member, handoff = draft_for(request.user, workspace_id, handoff_id)
         active = handoff.active_candidate
         if active:
+            if request.method == "POST" and "reason" not in request.POST and has_editor_role(member):
+                return closed_draft_conflict(request, handoff)
             return reassign_form(request, member, handoff, active)
-        if not handoff.draft_open or not (can_edit_draft(member, handoff) or can_assign_team(member, handoff)):
+        if not handoff.draft_open and (has_editor_role(member) or can_assign_team(member, handoff)):
+            return closed_draft_conflict(request, handoff)
+        if not (can_edit_draft(member, handoff) or can_assign_team(member, handoff)):
             raise PermissionDenied
     creating = handoff.pk is None
     form = HandoffForm(request.POST if request.method == "POST" else None, instance=handoff, member=member)
@@ -74,6 +78,7 @@ def handoff_detail(request, workspace_id, handoff_id):
         "member": member, "workspace": member.workspace, "handoff": handoff, "can_edit": can_edit_draft(member, handoff),
         "can_assign": can_assign_team(member, handoff) and (handoff.draft_open or handoff.active_candidate),
         "can_submit": is_author(member, handoff) and handoff.draft_open,
+        "can_amend": is_author(member, handoff) and handoff.current_version_id and not handoff.pending_change,
         "sources": handoff.sources.prefetch_related("revisions").order_by("pk"), "missing": handoff.missing_details(),
     })
 
@@ -84,8 +89,10 @@ def handoff_detail(request, workspace_id, handoff_id):
 def evidence_form(request, workspace_id, handoff_id, source_id=None):
     member, handoff = draft_for(request.user, workspace_id, handoff_id)
     # An additional capture can arrive while the team reviews earlier, pinned evidence.
-    if not (can_edit_draft(member, handoff) or (source_id and has_editor_role(member) and handoff.active_candidate)):
+    if not has_editor_role(member):
         raise PermissionDenied
+    if not (handoff.draft_open or (source_id and handoff.active_candidate)):
+        return closed_draft_conflict(request, handoff)
     source = get_object_or_404(handoff.sources, pk=source_id) if source_id is not None else None
     form = EvidenceForm(request.POST if request.method == "POST" else None, member=member, handoff=handoff, source=source)
     status = 200

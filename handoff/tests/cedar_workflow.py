@@ -3,6 +3,19 @@ import re
 
 from playwright.sync_api import expect
 
+from .test_phase01_foundation import EXAMPLE_PASSWORD
+
+
+def open_workspace(browser, identity, base_url):
+    page = browser.new_context(viewport={"width": 1200, "height": 900}).new_page()
+    page.set_default_timeout(6500)
+    page.goto(base_url)
+    page.get_by_label("Username").fill(f"demo.{identity}")
+    page.get_by_label("Password").fill(EXAMPLE_PASSWORD)
+    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("link", name="Northline").click()
+    return page
+
 
 def resolve_cedar_scope(page):
     page.get_by_role("link", name="Capture evidence").click()
@@ -70,3 +83,41 @@ def resolve_cedar_scope(page):
     page.get_by_role("button", name="Save changes").click()
     page.get_by_role("link", name="Check readiness").click()
     expect(page.get_by_role("heading", name="Ready for review")).to_be_visible()
+
+
+def accept_cedar_baseline(maya, daniel, priya):
+    """From three workspace pages, reach accepted v1 using only the product UI."""
+    maya.get_by_role("link", name="Cedar invoice integration").click()
+    handoff_url = maya.url
+    resolve_cedar_scope(maya)
+    maya.get_by_role("button", name="Submit for internal review").click()
+    daniel.get_by_role("link", name="Review queue").click()
+    daniel.get_by_role("link", name="Cedar invoice integration · v1").click()
+    daniel.get_by_role("button", name="Approve v1 for customer review").click()
+    priya.reload()
+    priya.get_by_role("link", name="Cedar invoice integration · v1").click()
+    priya.get_by_role("button", name="Acknowledge v1 in full").click()
+    expect(priya.get_by_text("v1 · Accepted", exact=True)).to_be_visible()
+    maya.goto(handoff_url)
+    return handoff_url
+
+
+def propose_cedar_amendment(maya):
+    """From the accepted deal page, propose and freeze Cedar's 2,000-invoice v2."""
+    maya.get_by_role("link", name="Start a change request").click()
+    maya.get_by_label(re.compile("R-17 · Invoice delivery")).check()
+    maya.get_by_label("AC-17 · Nightly invoice reconciliation").check()
+    maya.get_by_label("Reason for the change").fill("Cedar needs to reconcile its growing nightly invoice volume.")
+    maya.get_by_label("Expected impact on scope, timing or effort").fill("Raise nightly capacity to 2,000 invoices with the same 02:00 UTC deadline.")
+    maya.get_by_role("button", name="Create amendment draft").click()
+    expect(maya.get_by_role("link", name="Current baseline · v1")).to_be_visible()
+    maya.get_by_role("link", name="Scope matrix").click()
+    maya.get_by_role("link", name="Edit R-17").click()
+    maya.get_by_label("Customer-visible rationale").fill("The amended nightly delivery limit is 2,000 invoices. Near-real-time sync remains excluded.")
+    maya.get_by_role("button", name="Save changes").click()
+    maya.get_by_role("link", name="Edit AC-17").click()
+    maya.get_by_label("Operating conditions").fill("Stage 2,000 representative invoices by 01:00 UTC.")
+    maya.get_by_label("Observable pass condition").fill("All 2,000 unique IDs appear exactly once by 02:00 UTC and totals match.")
+    maya.get_by_role("button", name="Save changes").click()
+    maya.get_by_role("link", name="Check readiness").click()
+    maya.get_by_role("button", name="Submit for internal review").click()

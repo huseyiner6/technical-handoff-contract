@@ -1,0 +1,10 @@
+{% include "handoff/change_summary.html" %}
+<section class="panel version-diff" id="changes" aria-labelledby="changes-heading">
+<h2 id="changes-heading">Changes from v{{ parent_number }}</h2>
+{% for item in changes %}<article class="scope-entry">
+<h3>{{ item.status }} · {{ item.item_id }} · {{ item.kind }}</h3>
+{% for field in item.fields %}<div class="diff-field"><h4>{{ field.label }}</h4><dl class="fact-grid">
+<div><dt>v{{ parent_number }} value</dt><dd>{{ field.old }}</dd></div>
+<div><dt>{% if number %}v{{ number }}{% else %}Draft{% endif %} value</dt><dd>{{ field.new }}</dd></div>
+</dl></div>{% endfor %}</article>{% empty %}<p>No changes in this view.</p>{% endfor %}
+</section>

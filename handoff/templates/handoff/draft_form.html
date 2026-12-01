@@ -9,10 +9,11 @@
     <form method="post" class="panel">
         {% csrf_token %}
         {% include "handoff/fields.html" %}
-        {% if stale %}<p><a href="{{ request.path }}">Reopen current revision</a></p>{% endif %}
+        {% if stale %}<p><a href="{{ request.path }}" target="_blank" rel="noopener">Reopen current revision</a> in a new tab. Compare it with the unsaved values here and reapply your changes.</p>{% endif %}
         <div class="actions"><button class="btn primary" type="submit">{{ action }}</button>
         {% if scope_form %}<a href="{% url 'scope_matrix' workspace.pk handoff.pk %}">Cancel</a>{% elif creating %}<a href="{% url 'workspace' workspace.pk %}">Cancel</a>{% else %}<a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">Cancel</a>{% endif %}</div>
     </form>
+    {% if remove_kind and handoff.pending_change %}<p><a href="{% url 'scope_remove' workspace.pk handoff.pk remove_kind form.instance.pk %}">Remove {{ form.instance.item_id }} from this draft</a></p>{% endif %}
 </div>
 {% if evidence %}<script src="{% static 'handoff/evidence.js' %}" defer></script>{% endif %}
 {% endblock %}

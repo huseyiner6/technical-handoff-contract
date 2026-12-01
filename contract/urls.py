@@ -35,6 +35,7 @@ urlpatterns += [
     path("w/<int:workspace_id>/reviews/", review_views.review_queue, name="review_queue"),
     path(draft + "submit/", review_views.submit_candidate, name="submit_candidate"),
     path(draft + "customer-preview/", review_views.draft_preview, name="draft_preview"),
+    path(version + "amend/", review_views.start_amendment, name="start_amendment"),
     path(version, review_views.version_detail, name="version_detail"),
     path(version + "customer-preview/", review_views.version_detail, {"preview": True}, name="version_preview"),
     path(version + "invitations/<uuid:token>/", review_views.version_detail, name="invited_version"),
@@ -49,5 +50,6 @@ urlpatterns += [
     path(scope + "requirements/new/", scope_views.scope_form, {"kind": "requirement"}, name="requirement_add"),
     path(scope + "requirements/<int:requirement_id>/<slug:kind>/new/", scope_views.scope_form, name="scope_add"),
     path(scope + "poc/<int:revision_id>/disposition/", scope_views.scope_form, {"kind": "poc"}, name="poc_edit"),
+    path(scope + "<slug:kind>/<int:item_id>/remove/", scope_views.remove_scope_item, name="scope_remove"),
     path(scope + "<slug:kind>/<int:item_id>/edit/", scope_views.scope_form, name="scope_edit"),
 ]

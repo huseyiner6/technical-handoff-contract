@@ -701,3 +701,7 @@ input[type="checkbox"] {
 .review-form button { justify-self: start; }
 #shared-agreement > .panel, #shared-agreement + .panel, .panel + .panel { margin-top: 18px; }
 #shared-agreement blockquote { border-left: 3px solid var(--line); margin: 5px 0; padding-left: 12px; }
+
+.version-diff .diff-field { margin: 1rem 0 }
+.version-diff .diff-field h4 { margin: 0 0 .35rem }
+.version-diff dd { white-space: pre-wrap; overflow-wrap: anywhere }

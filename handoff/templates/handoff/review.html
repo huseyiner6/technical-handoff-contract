@@ -6,7 +6,9 @@
 <h1>{{ shared.opportunity }}</h1><p>{% if preview %}Customer preview · {% endif %}{% if number %}v{{ number }} · {{ state }}{% else %}Draft revision {{ draft_revision }}{% endif %}</p></div>
 {% if private %}<a class="btn" href="{% url 'version_preview' workspace.pk handoff_id version_id %}">Preview customer view</a>{% endif %}
 {% if preview %}{% if number %}<a class="btn" href="{% url 'version_detail' workspace.pk handoff_id version_id %}">Return to version</a>{% else %}<a class="btn" href="{% url 'handoff_detail' workspace.pk handoff_id %}">Return to draft</a>{% endif %}{% endif %}</header>
+{% if can_amend %}<a class="btn primary" href="{% url 'start_amendment' workspace.pk handoff_id version_id %}">Start a change request</a>{% endif %}
 {% if can_approve or can_ack %}<p class="notice">Review the scope and acceptance conditions below. <a href="#decision">Record your decision</a></p>{% endif %}
+{% if parent_number %}{% include "handoff/version_diff.html" %}{% endif %}
 {% include "handoff/shared_agreement.html" %}
 {% if private %}<section class="panel"><h2>Internal record</h2><dl class="fact-grid">
 {% if private.crm_reference %}<div><dt>CRM reference</dt><dd>{{ private.crm_reference }}</dd></div>{% endif %}
@@ -41,7 +43,7 @@
 {% if invite and invite.expires_at > now %}<button class="btn" name="action" value="revoke">Revoke invitation</button>{% endif %}</form></div>{% endfor %}</section>{% endif %}
 {% if can_withdraw %}<section class="panel"><details><summary>Withdraw or reassign review</summary><p>Withdrawal reopens the draft. The next candidate requires both decisions.</p>
 <p><a href="{% url 'handoff_edit' workspace.pk handoff_id %}">Reassign reviewers</a></p>
-<form method="post" class="review-form">{% csrf_token %}<label for="withdraw-reason">Reason for withdrawal</label>
+<form method="post" class="review-form">{% csrf_token %}<input type="hidden" name="expected_state" value="{{ expected_state }}"><label for="withdraw-reason">Reason for withdrawal</label>
 <textarea id="withdraw-reason" name="reason" rows="2" required></textarea>
 <button class="btn" name="action" value="withdraw">Withdraw v{{ number }}</button></form></details></section>{% endif %}
 {% endblock %}

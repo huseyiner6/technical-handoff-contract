@@ -121,7 +121,18 @@ class Handoff(models.Model):
 
     @property
     def draft_open(self):
-        return not self.current_version_id and not self.active_candidate
+        return (not self.current_version_id or self.pending_change is not None) and not self.active_candidate
+
+    @property
+    def pending_change(self):
+        if self.current_version_id:
+            return getattr(self.current_version, "change_request", None)
+        return None
+
+    @property
+    def next_version_number(self):
+        last_number = self.versions.values_list("number", flat=True).first()
+        return (last_number or 0) + 1
 
     @property
     def next_action(self):
@@ -129,6 +140,8 @@ class Handoff(models.Model):
         if candidate:
             reviewer = candidate.lead if candidate.state == ContractVersion.State.INTERNAL else candidate.customer
             return f"Awaiting {reviewer.display_name} · {candidate.get_state_display()}"
+        if self.pending_change:
+            return f"Prepare amendment v{self.next_version_number} for review"
         if self.current_version_id:
             return f"View accepted v{self.current_version.number}"
         latest = self.versions.first()
@@ -365,6 +378,18 @@ class ContractVersion(models.Model):
     @property
     def reference(self):
         return f"v{self.number}"
+
+
+class ChangeRequest(models.Model):
+    # A baseline can have one successor in progress. Returns for correction keep this
+    # request and freeze a fresh candidate against the same original baseline.
+    predecessor = models.OneToOneField(ContractVersion, on_delete=models.CASCADE, related_name="change_request")
+    requester = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    requester_name = models.CharField(max_length=310)
+    created_at = models.DateTimeField(auto_now_add=True)
+    rationale = models.TextField()
+    affected_ids = models.JSONField()
+    impact = models.TextField()
 
 
 class ReviewDecision(models.Model):

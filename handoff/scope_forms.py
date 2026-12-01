@@ -59,8 +59,13 @@ class PlanForm(ScopeForm):
         ).order_by("pk")
 
 
-def next_number(items):
-    return (items.aggregate(last=Max("number"))["last"] or 0) + 1
+def next_number(items, handoff, prefix, preferred=None):
+    # Removed IDs stay reserved, including criteria removed with a parent requirement.
+    removed = handoff.events.filter(action="scope.item.removed", item_id__startswith=prefix).values_list("item_id", flat=True)
+    retired = {int(item_id.removeprefix(prefix)) for item_id in removed}
+    if preferred is not None and preferred not in retired and not items.filter(number=preferred).exists():
+        return preferred
+    return max(items.aggregate(last=Max("number"))["last"] or 0, max(retired, default=0)) + 1
 
 
 class RequirementForm(ScopeForm):
@@ -96,7 +101,7 @@ class RequirementForm(ScopeForm):
     def save(self):
         req = super().save(commit=False)
         if not req.pk:
-            req.number = next_number(self.handoff.requirements)
+            req.number = next_number(self.handoff.requirements, self.handoff, "R-")
         req.save()
         selected = {}
         for relation in RequirementEvidence.Relation.values:
@@ -118,8 +123,7 @@ class CriterionForm(ScopeForm):
     def save(self):
         criterion = super().save(commit=False)
         if not criterion.pk:
-            number = criterion.requirement.number
-            criterion.number = next_number(self.handoff.criteria) if self.handoff.criteria.filter(number=number).exists() else number
+            criterion.number = next_number(self.handoff.criteria, self.handoff, "AC-", preferred=criterion.requirement.number)
         criterion.save()
         return criterion
 

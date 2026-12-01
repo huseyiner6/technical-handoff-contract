@@ -5,29 +5,19 @@ from playwright.sync_api import expect, sync_playwright
 
 from handoff.models import Handoff
 from . import test_phase02_browser
-from .cedar_workflow import resolve_cedar_scope
-from .test_phase01_foundation import EXAMPLE_PASSWORD, seed
+from .cedar_workflow import open_workspace, resolve_cedar_scope
+from .test_phase01_foundation import seed
 
 
 class ReviewBrowserTests(StaticLiveServerTestCase):
-    def signed_in(self, browser, identity):
-        page = browser.new_context(viewport={"width": 1200, "height": 900}).new_page()
-        page.set_default_timeout(6500)
-        page.goto(self.live_server_url)
-        page.get_by_label("Username").fill(f"demo.{identity}")
-        page.get_by_label("Password").fill(EXAMPLE_PASSWORD)
-        page.get_by_role("button", name="Sign in").click()
-        page.get_by_role("link", name="Northline").click()
-        return page
-
     def test_three_sessions_resolve_submit_return_correct_and_acknowledge_a_frozen_candidate(self):
         seed()
         capture = test_phase02_browser.DealBrowserTests.capture
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
-            maya = self.signed_in(browser, "maya")
-            daniel = self.signed_in(browser, "daniel")
-            priya = self.signed_in(browser, "priya")
+            maya = open_workspace(browser, "maya", self.live_server_url)
+            daniel = open_workspace(browser, "daniel", self.live_server_url)
+            priya = open_workspace(browser, "priya", self.live_server_url)
             workspace = maya.url
             maya.get_by_role("link", name="Cedar invoice integration").click()
             handoff_url = maya.url

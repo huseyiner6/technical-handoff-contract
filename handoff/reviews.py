@@ -95,8 +95,7 @@ def submit(actor, workspace_id, handoff_id, expected):
         raise BlockedSubmission(blockers)
     if handoff.lead.user_id == handoff.customer_reviewer.user_id:
         raise ReviewConflict("Assign distinct internal and customer reviewers.")
-    last = handoff.versions.first()
-    version = handoff.versions.create(number=last.number + 1 if last else 1, draft_revision=expected,
+    version = handoff.versions.create(number=handoff.next_version_number, draft_revision=expected,
                                       parent=handoff.current_version, internal=internal_snapshot(handoff),
                                       shared=shared_snapshot(handoff), lead=handoff.lead,
                                       customer=handoff.customer_reviewer, created_by=actor)
@@ -166,6 +165,7 @@ def decide(member, version, action, *, item_id="", reason="", invitation=None):
         save_decision(version, member, action)
         version.state = states.CUSTOMER
         version.save(update_fields=["state"])
+        advance_draft(version.handoff, version.handoff.revision)
         for target in invitation_targets(version):
             issue_invite(version, target, member.user)
         return
@@ -173,11 +173,18 @@ def decide(member, version, action, *, item_id="", reason="", invitation=None):
             or not version.decisions.filter(action=actions.APPROVE, actor_id=version.lead.user_id).exists()):
         raise ReviewConflict("A current delivery lead must approve the same version before acknowledgment.")
     handoff = version.handoff
-    save_decision(version, member, action)
+    if version.parent_id != handoff.current_version_id:
+        raise ReviewConflict("The operative baseline changed. Reload the handoff before continuing.")
     if handoff.current_version_id:
-        handoff.versions.filter(pk=handoff.current_version_id, state=states.ACCEPTED).update(state=states.SUPERSEDED)
+        changed = handoff.versions.filter(pk=version.parent_id, state=states.ACCEPTED).update(state=states.SUPERSEDED)
+        if changed != 1:
+            raise ReviewConflict("The predecessor is no longer current. Reload the handoff before continuing.")
+        record_event(handoff, member.user, "version.superseded", version_ref=version.parent.reference,
+                     reason=f"Accepted successor {version.reference}.")
+    save_decision(version, member, action)
     version.state = states.ACCEPTED
     version.save(update_fields=["state"])
+    advance_draft(handoff, handoff.revision)
     handoff.current_version = version
     handoff.save(update_fields=["current_version", "updated_at"])
     record_event(handoff, member.user, "version.accepted", version_ref=version.reference)

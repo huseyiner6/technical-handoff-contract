@@ -1,0 +1,7 @@
+{% if change %}<section class="panel">
+<h2>Change request against v{{ parent_number }}</h2>
+<p>Requested by {{ change.requester_name }} · {{ change.created_at|date:"Y-m-d H:i T" }}</p>
+<dl class="fact-grid"><div class="wide"><dt>Reason</dt><dd>{{ change.rationale }}</dd></div>
+<div class="wide"><dt>Expected impact</dt><dd>{{ change.impact }}</dd></div>
+<div class="wide"><dt>Affected baseline items</dt><dd>{{ change.affected_ids|join:", " }}</dd></div></dl>
+</section>{% endif %}

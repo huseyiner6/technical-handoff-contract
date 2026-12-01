@@ -55,6 +55,8 @@ class HandoffForm(forms.ModelForm):
         if self.instance.pk and not can_edit_draft(member, self.instance):
             for field in ("opportunity", "crm_reference", "crm_context", "signature_date", "customer_contact"):
                 del self.fields[field]
+        if self.instance.current_version_id and "account" in self.fields:
+            self.fields["account"].disabled = True
         if "owner" in self.fields and not member.is_admin:
             self.fields["owner"].disabled = True
 

@@ -1,0 +1,11 @@
+{% extends "handoff/base.html" %}
+{% block title %}Remove {{ item.item_id }} from the draft{% endblock %}
+{% block content %}<div class="form-page">
+<h1>Remove {{ item.item_id }} from this draft?</h1>
+<p>{{ item }}</p>{% if kind == "requirement" %}<p>This also removes its criteria, notes, conflict records and evidence links from the draft.</p>{% endif %}
+<p>Earlier frozen versions retain this item. The proposed removal will appear in the comparison for both reviewers.</p>
+<form class="panel" method="post">{% csrf_token %}{% include "handoff/fields.html" %}
+{% if stale %}<p><a href="{{ request.path }}">Reopen current revision</a></p>{% endif %}
+<div class="actions"><button class="btn" type="submit">Remove {{ item.item_id }}</button>
+<a href="{% url 'scope_matrix' workspace.pk handoff.pk %}">Cancel</a></div></form>
+</div>{% endblock %}
