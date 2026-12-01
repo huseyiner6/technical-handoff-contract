@@ -1,10 +1,26 @@
-{% include "handoff/change_summary.html" %}
-<section class="panel version-diff" id="changes" aria-labelledby="changes-heading">
-<h2 id="changes-heading">Changes from v{{ parent_number }}</h2>
-{% for item in changes %}<article class="scope-entry">
-<h3>{{ item.status }} · {{ item.item_id }} · {{ item.kind }}</h3>
-{% for field in item.fields %}<div class="diff-field"><h4>{{ field.label }}</h4><dl class="fact-grid">
-<div><dt>v{{ parent_number }} value</dt><dd>{{ field.old }}</dd></div>
-<div><dt>{% if number %}v{{ number }}{% else %}Draft{% endif %} value</dt><dd>{{ field.new }}</dd></div>
-</dl></div>{% endfor %}</article>{% empty %}<p>No changes in this view.</p>{% endfor %}
+<section class="version-diff" id="changes" aria-labelledby="changes-heading" tabindex="-1">
+    <header class="comparison-heading">
+        <p class="kicker">Version comparison</p>
+        <h2 id="changes-heading">Changes from v{{ parent_number }} to {% if number %}v{{ number }}{% else %}draft{% endif %}</h2>
+        {% if parent_current %}<p>v{{ parent_number }} remains the current delivery agreement.</p>
+        {% elif expected_state == "accepted" %}<p>v{{ number }} is the current delivery agreement.</p>{% endif %}
+        {% if parent_url %}<a href="{{ parent_url }}">Open v{{ parent_number }} agreement</a>{% endif %}
+    </header>
+    <div class="comparison-layout">
+        <div class="comparison-items">
+            {% for item in changes %}<article class="comparison-item">
+                <h3>{{ item.status }} · {{ item.item_id }} · {{ item.kind }}</h3>
+                {% for field in item.fields %}<section class="diff-field">
+                    <h4>{{ field.label }}</h4>
+                    <dl class="value-pair">
+                        <div><dt>v{{ parent_number }} · Prior agreement</dt><dd>{{ field.old }}</dd></div>
+                        <div><dt>{% if number %}v{{ number }}{% else %}Draft{% endif %} · {% if deliverable %}Accepted value{% elif expected_state == 'withdrawn' or expected_state == 'changes' %}Submitted value{% else %}Proposed value{% endif %}</dt><dd>{{ field.new }}</dd></div>
+                    </dl>
+                </section>{% endfor %}
+                {% if item.unchanged_owner %}<p class="unchanged">Unchanged owner · {{ item.unchanged_owner }}</p>{% endif %}
+                {% for note in item.unchanged_dependencies %}<p class="unchanged">Unchanged dependency · {{ note.id }} · {{ note.description }}</p>{% endfor %}
+            </article>{% empty %}<p class="empty-small">No changes in this view.</p>{% endfor %}
+        </div>
+        {% include "handoff/change_summary.html" %}
+    </div>
 </section>

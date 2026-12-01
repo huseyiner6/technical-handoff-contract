@@ -1,32 +1,71 @@
 <div id="shared-agreement">
-<section class="panel" id="{{ shared.outcome_id }}">
-<div class="section-head compact"><h2>Customer outcome</h2><small>{{ shared.outcome_id }}</small></div>
-<p class="excerpt">{{ shared.outcome|default:"Outcome pending." }}</p>
-<dl class="fact-grid"><div><dt>Handoff owner</dt><dd>{{ shared.owner|default:"Unassigned" }}</dd></div>
-<div><dt>Implementation lead</dt><dd>{{ shared.lead|default:"Unassigned" }}</dd></div>
-<div><dt>Customer reviewer</dt><dd>{{ shared.customer|default:"Unassigned" }}</dd></div>
-{% if shared.opportunity_ref %}<div><dt>Opportunity reference</dt><dd>{{ shared.opportunity_ref }}</dd></div>{% endif %}</dl>
-</section>
-<h2>Delivery scope</h2>
-{% for req in shared.requirements %}<article class="panel scope-item" id="{{ req.id }}">
-<small>{{ req.id }} · {{ req.decision }}</small><h3>{{ req.title }}</h3>
-<p>{{ req.rationale }}</p><p>Accountable owner · {{ req.owner|default:"Unassigned" }}</p>
-{% for note in req.notes %}<section class="scope-entry" id="{{ note.id }}"><h4>{{ note.id }} · {{ note.kind }}</h4><p>{{ note.description }}</p>
-<dl class="fact-grid"><div><dt>Status</dt><dd>{{ note.status }}</dd></div>{% if note.owner %}<div><dt>Owner</dt><dd>{{ note.owner }}</dd></div>{% endif %}
-{% if note.action %}<div><dt>Action</dt><dd>{{ note.action }}</dd></div>{% endif %}{% if note.due_point %}<div><dt>Due</dt><dd>{{ note.due_point }}</dd></div>{% endif %}
-{% if note.consequence %}<div><dt>Consequence</dt><dd>{{ note.consequence }}</dd></div>{% endif %}</dl></section>{% endfor %}
-{% for ac in req.criteria %}<section class="scope-entry" id="{{ ac.id }}"><h4>{{ ac.id }} · {{ ac.title }}</h4><dl class="fact-grid">
-<div><dt>Operating conditions</dt><dd>{{ ac.conditions }}</dd></div><div><dt>Verification procedure</dt><dd>{{ ac.procedure }}</dd></div>
-<div><dt>Pass condition</dt><dd>{{ ac.pass_rule }}</dd></div><div><dt>Verification owner</dt><dd>{{ ac.owner|default:"Unassigned" }}</dd></div></dl></section>{% endfor %}
-{% if req.evidence %}<h4>Evidence references</h4><ul>{% for e in req.evidence %}<li>{{ e.id }} · {{ e.relation }}
-{% if e.excerpt %}<blockquote>{{ e.excerpt }}</blockquote>{% endif %}</li>{% endfor %}</ul>{% endif %}</article>
-{% empty %}<p>No requirements recorded.</p>{% endfor %}
-{% if shared.poc_dispositions %}<section class="panel"><h2>POC dispositions</h2>
-{% for d in shared.poc_dispositions %}<div class="scope-entry" id="{{ d.id }}"><h3>{{ d.id }}</h3>
-{% if d.criterion %}<p>Verified by <a href="#{{ d.criterion }}">{{ d.criterion }}</a></p>{% endif %}
-{% if d.exclusion %}<p>Excluded · {{ d.exclusion }}</p>{% endif %}{% if d.limitation %}<p>{{ d.limitation }}</p>{% endif %}</div>{% endfor %}</section>{% endif %}
-<section class="panel" id="{{ shared.go_live_id }}"><div class="section-head compact"><h2>Go-live definition</h2><small>{{ shared.go_live_id }}</small></div>
-<p>{{ shared.go_live|default:"Definition pending." }}</p>
-{% if shared.go_live_criteria %}<p>Criteria · {% for id in shared.go_live_criteria %}<a href="#{{ id }}">{{ id }}</a> {% endfor %}</p>{% endif %}
-{% if shared.go_live_dependencies %}<p>Dependencies · {% for id in shared.go_live_dependencies %}<a href="#{{ id }}">{{ id }}</a> {% endfor %}</p>{% endif %}
-</section></div>
+    {% with requirements=shared.requirements %}
+        {% if requirements|length == 1 %}
+            {% include "handoff/requirement_lead.html" with req=requirements.0 %}
+        {% else %}
+            <section class="agreement-lead scope-count"><div>
+                <p class="kicker">Delivery scope</p>
+                <h2>{{ requirements|length }} requirement{{ requirements|length|pluralize }}</h2>
+                {% if requirements %}<a href="#scope-details">Read the full scope</a>{% else %}<p>No requirements recorded.</p>{% endif %}
+            </div></section>
+        {% endif %}
+        <div class="agreement-body">
+            <section id="scope-details" aria-label="Delivery scope details">
+                {% for req in requirements %}
+                    {% if requirements|length > 1 %}{% include "handoff/requirement_lead.html" with req=req %}{% endif %}
+                    <article class="panel agreement-section">
+                        <p class="kicker">{{ req.id }} · Requirement details</p>
+                        <h2>{{ req.title }}</h2>
+                        <p>Accountable owner · {{ req.owner|default:"Unassigned" }}</p>
+                        {% for ac in req.criteria %}<section class="scope-entry">
+                            <h3><a href="#{{ ac.id }}">{{ ac.id }}</a> · {{ ac.title }}</h3>
+                            <dl class="document-facts">
+                                <div><dt>Operating conditions</dt><dd>{{ ac.conditions }}</dd></div>
+                                <div><dt>Verification procedure</dt><dd>{{ ac.procedure }}</dd></div>
+                            </dl>
+                        </section>{% endfor %}
+                        {% for note in req.notes %}<section class="scope-entry"{% if note.kind != "Exclusion" %} id="{{ note.id }}"{% endif %}>
+                            <h3>{% if note.kind == "Exclusion" %}<a href="#{{ note.id }}">{{ note.id }}</a>{% else %}{{ note.id }}{% endif %} · {{ note.kind }}</h3>
+                            {% if note.kind != "Exclusion" %}<p>{{ note.description }}</p>{% endif %}
+                            <dl class="document-facts">
+                                <div><dt>Status</dt><dd>{{ note.status }}</dd></div>
+                                {% if note.owner %}<div><dt>Owner</dt><dd>{{ note.owner }}</dd></div>{% endif %}
+                                {% if note.action %}<div><dt>Action</dt><dd>{{ note.action }}</dd></div>{% endif %}
+                                {% if note.due_point %}<div><dt>Due</dt><dd>{{ note.due_point }}</dd></div>{% endif %}
+                                {% if note.consequence %}<div><dt>Consequence</dt><dd>{{ note.consequence }}</dd></div>{% endif %}
+                            </dl>
+                        </section>{% endfor %}
+                        {% if req.evidence %}<section class="scope-entry">
+                            <h3>Evidence references</h3>
+                            <ul>{% for e in req.evidence %}<li>{{ e.id }} · {{ e.relation }}
+                                {% if e.excerpt %}<blockquote>{{ e.excerpt }}</blockquote>{% endif %}
+                            </li>{% endfor %}</ul>
+                        </section>{% endif %}
+                    </article>
+                {% endfor %}
+            </section>
+            <section class="panel agreement-section" id="{{ shared.outcome_id }}">
+                <p class="kicker">{{ shared.outcome_id }}</p>
+                <h2>Customer outcome</h2><p class="excerpt">{{ shared.outcome|default:"Outcome pending." }}</p>
+                <dl class="document-facts">
+                    <div><dt>Handoff owner</dt><dd>{{ shared.owner|default:"Unassigned" }}</dd></div>
+                    <div><dt>Implementation lead</dt><dd>{{ shared.lead|default:"Unassigned" }}</dd></div>
+                    <div><dt>Customer reviewer</dt><dd>{{ shared.customer|default:"Unassigned" }}</dd></div>
+                    {% if shared.opportunity_ref %}<div><dt>Opportunity reference</dt><dd>{{ shared.opportunity_ref }}</dd></div>{% endif %}
+                </dl>
+            </section>
+            {% if shared.poc_dispositions %}<section class="panel agreement-section"><h2>POC dispositions</h2>
+                {% for d in shared.poc_dispositions %}<div class="scope-entry" id="{{ d.id }}"><h3>{{ d.id }}</h3>
+                    {% if d.criterion %}<p>Verified by <a href="#{{ d.criterion }}">{{ d.criterion }}</a></p>{% endif %}
+                    {% if d.exclusion %}<p>Excluded · {{ d.exclusion }}</p>{% endif %}{% if d.limitation %}<p>{{ d.limitation }}</p>{% endif %}
+                </div>{% endfor %}
+            </section>{% endif %}
+            <section class="panel agreement-section" id="{{ shared.go_live_id }}">
+                <p class="kicker">{{ shared.go_live_id }}</p><h2>Go-live definition</h2>
+                <p>{{ shared.go_live|default:"Definition pending." }}</p>
+                {% if shared.go_live_criteria %}<p>Criteria · {% for id in shared.go_live_criteria %}<a href="#{{ id }}">{{ id }}</a> {% endfor %}</p>{% endif %}
+                {% if shared.go_live_dependencies %}<p>Dependencies · {% for id in shared.go_live_dependencies %}<a href="#{{ id }}">{{ id }}</a> {% endfor %}</p>{% endif %}
+            </section>
+        </div>
+    {% endwith %}
+</div>

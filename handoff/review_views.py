@@ -10,11 +10,12 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
+from . import delivery
 from .amendments import ChangeRequestForm, version_changes
 from .access import can_assign_team, draft_for, workspace_member, workspace_shell_for_error
 from .deal_forms import MemberChoice
 from .drafts import StaleDraft, advance_draft, record_event
-from .models import ChangeRequest, ContractVersion, Membership, ReviewDecision
+from .models import ChangeRequest, ContractVersion, DeliveryReceipt, Membership, ReviewDecision
 from .readiness import blockers_for_member
 from .reviews import (BlockedSubmission, InvitationClosed, ReviewConflict, current_reviewer, decide, invitation_targets,
                       is_author, issue_invite, live_invitations, retire, submit, version_for)
@@ -68,7 +69,7 @@ def draft_preview(request, workspace_id, handoff_id):
                "draft_revision": handoff.revision}
     if handoff.pending_change:
         parent = handoff.current_version
-        context.update(change=handoff.pending_change, parent_number=parent.number, changes=version_changes(parent.shared, shared))
+        context.update(change=handoff.pending_change, parent_number=parent.number, parent_current=True, changes=version_changes(parent.shared, shared))
     return render(request, "handoff/review.html", context)
 
 
@@ -138,9 +139,18 @@ def version_detail(request, workspace_id, handoff_id, version_id, token=None, pr
         "items": review_items(version.shared, private) if can_approve or can_ack else [], "decisions": decisions,
         "can_withdraw": private is not None and can_assign_team(member, version.handoff) and version.state in ContractVersion.ACTIVE,
     }
+    context["deliverable"] = version.state in delivery.DELIVERABLE
+    if context["deliverable"]:
+        context["verified_receipt"] = DeliveryReceipt.objects.filter(
+            export=delivery.current_export(version)
+        ).values("pk", "confirmed_at").first()
+        context["kickoff_date"] = version.kickoffs.values_list("held_on", flat=True).first()
     if version.parent_id:
         parent = version.parent if private is not None else ContractVersion.objects.only("shared", "number").get(pk=version.parent_id)
+        if not preview and (not member.is_guest or live_invitations(member).filter(version_id=parent.pk).exists()):
+            context["parent_url"] = reverse("version_detail", args=[workspace_id, handoff_id, parent.pk])
         context.update(change=getattr(parent, "change_request", None), parent_number=parent.number,
+                       parent_current=version.handoff.current_version_id == parent.pk,
                        changes=version_changes(parent.shared, version.shared,
                                                before_private=parent.internal if private is not None else None, after_private=private))
     context["can_amend"] = (private is not None and is_author(member, version.handoff) and version.state == states.ACCEPTED

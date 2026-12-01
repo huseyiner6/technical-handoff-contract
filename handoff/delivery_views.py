@@ -76,7 +76,11 @@ def delivery_page(request, workspace_id, handoff_id, version_id, extension=None)
                     delivery.record_kickoff(member, version, form.cleaned_data["held_on"])
                     message = f"Kickoff recorded against {version.reference}."
             except ValueError as exc:
-                form.add_error(None, str(exc))
+                if action == "verify":
+                    filename = form.cleaned_data["agreement_file"].name
+                    form.add_error(None, f"{filename} · {version.reference}. {exc}")
+                else:
+                    form.add_error("held_on", f"{version.reference}. {exc}")
             else:
                 messages.success(request, message)
                 return redirect(request.path)

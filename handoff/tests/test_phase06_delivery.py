@@ -60,6 +60,39 @@ class DeliveryTests(ReviewWorkflow, TestCase):
         for route in (self.delivery, self.download, self.history):
             self.assertEqual(self.guest.get(route).status_code, 410)
 
+    def test_review_receipt_and_kickoff_use_the_selected_authorized_version(self):
+        self.accept()
+        self.lead.post(self.delivery, {"action": "generate"})
+        before = self.guest.get(self.invited(self.v, self.priya))
+        self.assertIsNone(before.context["verified_receipt"])
+        self.assertIsNone(before.context["kickoff_date"])
+        saved = self.guest.get(self.download).content
+        self.lead.post(self.delivery, {"action": "verify", "agreement_file": SimpleUploadedFile("agreement.json", saved),
+                                      "destination": "Private delivery repository"})
+        self.lead.post(self.delivery, {"action": "kickoff", "held_on": timezone.localdate()})
+        self.deal.refresh_from_db()
+        start = self.author.post(self.route("start_amendment", self.v.pk), {
+            "expected_revision": self.deal.revision, "affected_ids": ["R-17"], "rationale": "Review capacity",
+            "impact": "Recheck overnight volumes",
+        })
+        self.assertEqual(start.status_code, 302)
+        successor = self.freeze()
+        guest_link = self.approve(successor)
+        self.guest.post(guest_link, {"action": "acknowledge"})
+        current = self.guest.get(guest_link)
+        self.assertIsNone(current.context["verified_receipt"])
+        self.assertIsNone(current.context["kickoff_date"])
+        self.assertContains(current, "Open v1 agreement")
+        original = self.invited(self.v, self.priya)
+        for visitor, route in [(self.guest, original), (self.lead, self.route("version_detail", self.v.pk))]:
+            past = visitor.get(route)
+            self.assertContains(past, "Kickoff held")
+            self.assertContains(past, f"Receipt DR-{DeliveryReceipt.objects.get().pk}")
+            self.assertNotContains(past, "Private delivery repository")
+        self.author.post(self.route("manage_invitation", self.v.pk, self.priya.pk), {"action": "revoke"})
+        self.assertNotContains(self.guest.get(original), "Kickoff held", status_code=410)
+        self.assertNotContains(self.guest.get(guest_link), "Open v1 agreement")
+
     def test_retention_policy_raw_then_published_deletion_reaches_copied_fields_and_old_file(self):
         self.req.rationale = "Approved limit: " + self.capture.published_excerpt
         self.req.save()

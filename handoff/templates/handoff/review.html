@@ -2,16 +2,66 @@
 {% block title %}{{ shared.opportunity }} · {% if number %}v{{ number }}{% else %}Customer preview{% endif %}{% endblock %}
 {% block crumb %}<span aria-hidden="true">/</span>{% if member.is_guest %}Shared agreement{% else %}<a href="{% url 'handoff_detail' workspace.pk handoff_id %}">H-{{ handoff_id }}</a>{% endif %}{% endblock %}
 {% block content %}
-<header class="heading-line"><div><small>{{ shared.account|default:"Account pending" }} · H-{{ handoff_id }}{% if version_id %} · Candidate C-{{ version_id }}{% endif %}</small>
-<h1>{{ shared.opportunity }}</h1><p>{% if preview %}Customer preview · {% endif %}{% if number %}v{{ number }} · {{ state }}{% else %}Draft revision {{ draft_revision }}{% endif %}</p></div>
-{% if private %}<a class="btn" href="{% url 'version_preview' workspace.pk handoff_id version_id %}">Preview customer view</a>{% endif %}
-{% if preview %}{% if number %}<a class="btn" href="{% url 'version_detail' workspace.pk handoff_id version_id %}">Return to version</a>{% else %}<a class="btn" href="{% url 'handoff_detail' workspace.pk handoff_id %}">Return to draft</a>{% endif %}{% endif %}</header>
-{% if version_id and not preview %}<nav class="tabs" aria-label="Version navigation"><a href="{% url 'version_history' workspace.pk handoff_id version_id %}">Handoff history</a>
-{% if expected_state == "accepted" or expected_state == "superseded" %}<a href="{% url 'delivery_page' workspace.pk handoff_id version_id %}">Delivery package</a>{% endif %}</nav>{% endif %}
-{% if can_amend %}<a class="btn primary" href="{% url 'start_amendment' workspace.pk handoff_id version_id %}">Start a change request</a>{% endif %}
-{% if can_approve or can_ack %}<p class="notice">Review the scope and acceptance conditions below. <a href="#decision">Record your decision</a></p>{% endif %}
-{% if parent_number %}{% include "handoff/version_diff.html" %}{% endif %}
-{% include "handoff/shared_agreement.html" %}
+<header class="heading-line agreement-heading">
+    <div>
+        <div class="agreement-meta">
+            <span class="status{% if expected_state == 'customer' or expected_state == 'internal' %} warn{% endif %}">{% if number %}v{{ number }} · {{ state }}{% else %}Draft revision {{ draft_revision }}{% endif %}</span>
+            {% if preview %}<strong>Customer preview</strong>{% endif %}
+            <small>{{ shared.account|default:"Account pending" }} · H-{{ handoff_id }}{% if shared.opportunity_ref %} · {{ shared.opportunity_ref }}{% endif %}</small>
+        </div>
+        <h1>{{ shared.opportunity }}</h1>
+        {% if expected_state == "accepted" %}<p>Current delivery agreement</p>
+        {% elif expected_state == "superseded" %}<p>Historical delivery agreement</p>
+        {% elif can_ack %}<p>Customer acknowledgment requested for v{{ number }}.</p>
+        {% elif can_approve %}<p>Internal approval requested for v{{ number }}.</p>
+        {% elif preview or member.is_guest %}<p>Read-only shared agreement</p>{% endif %}
+    </div>
+    <div class="agreement-actions">
+        {% if can_approve or can_ack %}<a class="btn primary" href="#decision">Record your decision</a>{% endif %}
+        {% if preview %}{% if number %}<a class="btn" href="{% url 'version_detail' workspace.pk handoff_id version_id %}">Return to version</a>{% else %}<a class="btn" href="{% url 'handoff_detail' workspace.pk handoff_id %}">Return to draft</a>{% endif %}
+        {% elif deliverable %}<a class="btn primary" href="{% url 'delivery_page' workspace.pk handoff_id version_id %}">Delivery package</a>{% endif %}
+        {% if parent_number %}<a class="btn" href="#changes">Compare versions</a>{% endif %}
+    </div>
+</header>
+{% if parent_number and not deliverable %}{% include "handoff/version_diff.html" %}{% endif %}
+<div class="agreement-layout{% if deliverable %} signed-agreement{% endif %}">
+    {% include "handoff/shared_agreement.html" %}
+    <div class="agreement-aside">
+{% if reason_error %}<p class="form-errors" id="decision-error" role="alert">{{ reason_error }}</p>{% endif %}
+{% if can_approve or can_ack %}<section class="panel" id="decision" tabindex="-1"><h2>Your decision</h2>
+<form method="post">{% csrf_token %}{% if can_ack %}<p>I acknowledge the complete delivery agreement for v{{ number }}, including its exclusions, obligations and acceptance conditions.</p>
+<button class="btn primary" name="action" value="acknowledge">Acknowledge v{{ number }} in full</button>{% else %}<button class="btn primary" name="action" value="approve">Approve v{{ number }} for customer review</button>{% endif %}</form>
+<details class="scope-entry" {% if reason_error %}open{% endif %}><summary>Request an item change</summary>
+<form method="post" class="review-form">{% csrf_token %}<label for="change-item">Affected item</label><select id="change-item" name="item_id" required>
+<option value="">Choose an item</option>{% for id, label in items %}<option value="{{ id }}">{{ id }} · {{ label }}</option>{% endfor %}</select>
+<label for="change-reason">Reason for the change</label><textarea id="change-reason" {% if reason_error %}aria-describedby="decision-error"{% endif %} name="reason" required rows="2"></textarea>
+<button class="btn" name="action" value="changes">Request changes to v{{ number }}</button></form></details></section>{% endif %}
+
+{% if decisions %}<section class="panel receipt-panel" aria-labelledby="receipt-title">
+    <h2 id="receipt-title">Decision receipts</h2>
+    <ul class="decision-receipts">{% for d in decisions %}<li>
+        <span class="avatar" aria-hidden="true">{{ d.actor_name|first|upper }}</span>
+        <div><p><b>{{ d.actor_name }}</b> · <strong>{{ d.get_action_display }}</strong></p>
+            <small>D-{{ d.pk }} · v{{ number }} · C-{{ version_id }}</small>
+            <time datetime="{{ d.occurred_at|date:'c' }}">{{ d.occurred_at|date:"Y-m-d H:i:s T" }}</time>
+            {% if d.item_id or d.reason %}<p>{{ d.item_id }} · {{ d.reason }}</p>{% endif %}
+        </div>
+    </li>{% endfor %}</ul>
+</section>{% endif %}
+{% if verified_receipt or kickoff_date %}<section class="panel transfer-record">
+    <p class="kicker">Delivery record · v{{ number }}</p>
+    {% if verified_receipt %}<h2>Verified delivery</h2>
+        <p>Receipt DR-{{ verified_receipt.pk }} · {{ verified_receipt.confirmed_at|date:"Y-m-d H:i T" }}</p>{% endif %}
+    {% if kickoff_date %}<p><strong>Kickoff held</strong> · {{ kickoff_date|date:"Y-m-d" }} (UTC) · v{{ number }}</p>{% endif %}
+</section>{% endif %}
+{% if version_id and not preview %}<nav class="panel version-links" aria-label="Version navigation">
+    <a href="{% url 'version_history' workspace.pk handoff_id version_id %}">Handoff history</a>
+    {% if private %}<a href="{% url 'version_preview' workspace.pk handoff_id version_id %}">Preview customer view</a>{% endif %}
+    {% if can_amend %}<a href="{% url 'start_amendment' workspace.pk handoff_id version_id %}">Start a change request</a>{% endif %}
+</nav>{% endif %}
+    </div>
+</div>
+{% if parent_number and deliverable %}{% include "handoff/version_diff.html" %}{% endif %}
 {% if private %}<section class="panel"><h2>Internal record</h2><dl class="fact-grid">
 {% if private.crm_reference %}<div><dt>CRM reference</dt><dd>{{ private.crm_reference }}</dd></div>{% endif %}
 {% if private.crm_context %}<div><dt>CRM context</dt><dd>{{ private.crm_context }}</dd></div>{% endif %}
@@ -25,17 +75,6 @@
 {% for issue in private.conflicts %}<section class="scope-entry"><h3>{{ issue.id }} · {{ issue.requirement }} conflict</h3>
 <p>{{ issue.claim }}</p><p>{{ issue.first }} · {{ issue.second }}{% if issue.material %} · Material{% endif %}{% if issue.commercial %} · Commercial{% endif %}</p>
 {% if issue.resolution %}<p>{{ issue.resolution }}</p><p>{{ issue.parties }} · {{ issue.date }} · {{ issue.basis }} · {{ issue.recorded_by }}</p>{% endif %}</section>{% endfor %}</section>{% endif %}
-{% if decisions %}<section class="panel"><h2>Decision receipts</h2>{% for d in decisions %}<p><strong>{{ d.get_action_display }}</strong> · {{ d.actor_name }} · {{ d.occurred_at|date:"Y-m-d H:i:s T" }} · v{{ number }} · C-{{ version_id }}</p>
-{% if d.item_id or d.reason %}<p>{{ d.item_id }} · {{ d.reason }}</p>{% endif %}{% endfor %}</section>{% endif %}
-{% if reason_error %}<p class="notice" role="alert">{{ reason_error }}</p>{% endif %}
-{% if can_approve or can_ack %}<section class="panel" id="decision"><h2>Your decision</h2>
-<form method="post">{% csrf_token %}{% if can_ack %}<p>I acknowledge the complete delivery agreement for v{{ number }}, including its exclusions, obligations and acceptance conditions.</p>
-<button class="btn primary" name="action" value="acknowledge">Acknowledge v{{ number }} in full</button>{% else %}<button class="btn primary" name="action" value="approve">Approve v{{ number }} for customer review</button>{% endif %}</form>
-<details class="scope-entry" {% if reason_error %}open{% endif %}><summary>Request an item change</summary>
-<form method="post" class="review-form">{% csrf_token %}<label for="change-item">Affected item</label><select id="change-item" name="item_id" required>
-<option value="">Choose an item</option>{% for id, label in items %}<option value="{{ id }}">{{ id }} · {{ label }}</option>{% endfor %}</select>
-<label for="change-reason">Reason for the change</label><textarea id="change-reason" name="reason" required rows="2"></textarea>
-<button class="btn" name="action" value="changes">Request changes to v{{ number }}</button></form></details></section>{% endif %}
 {% if recipients %}<section class="panel"><h2>Customer invitations</h2>{% for target, invite in recipients %}<div class="scope-entry">
 <h3>{{ target.display_name }} · {{ target.get_role_display }}</h3>{% if invite and invite.expires_at > now %}
 <p>Expires {{ invite.expires_at|date:"Y-m-d H:i T" }} · <a href="{% url 'invited_version' workspace.pk handoff_id version_id invite.token %}">Local invitation link for {{ target.display_name }}</a></p>

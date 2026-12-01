@@ -67,6 +67,10 @@ LABELS = {"go_live": "Definition", "go_live_criteria": "Applicable criteria", "g
 def version_changes(before_shared, after_shared, *, before_private=None, after_private=None):
     before = projected_items(before_shared, before_private)
     after = projected_items(after_shared, after_private)
+    stable_dependencies = {}
+    for (item_id, kind), note in after.items():
+        if kind == "Scope note" and note["kind"] == "Dependency" and note == before.get((item_id, kind)):
+            stable_dependencies.setdefault(note["requirement"], []).append({"id": item_id, "description": note["description"]})
     changes = []
     for key in dict.fromkeys([*before, *after]):
         old, new = before.get(key, {}), after.get(key, {})
@@ -76,5 +80,10 @@ def version_changes(before_shared, after_shared, *, before_private=None, after_p
         fields = [{"label": LABELS.get(field, field.replace("_", " ").capitalize()),
                    "old": display_value(old.get(field)), "new": display_value(new.get(field))}
                   for field in dict.fromkeys([*old, *new]) if old.get(field) != new.get(field)]
-        changes.append({"item_id": key[0], "kind": key[1], "status": status, "fields": fields})
+        row = {"item_id": key[0], "kind": key[1], "status": status, "fields": fields}
+        if key[1] in ("Requirement", "Acceptance criterion") and old.get("owner") and old["owner"] == new.get("owner"):
+            row["unchanged_owner"] = old["owner"]
+        if key[1] == "Requirement":
+            row["unchanged_dependencies"] = stable_dependencies.get(key[0], [])
+        changes.append(row)
     return changes

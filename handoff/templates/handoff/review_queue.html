@@ -2,7 +2,7 @@
 {% block title %}Review queue{% endblock %}
 {% block crumb %}<span aria-hidden="true">/</span><span aria-current="page">Review queue</span>{% endblock %}
 {% block content %}<header class="heading-line"><div><small>{{ workspace.name }}</small><h1>Review queue</h1></div></header>
-{% if internal_reviews %}<h2>Awaiting your delivery decision</h2><ul class="rows">{% for v in internal_reviews %}<li class="row-content"><small>{{ v.shared.account }} · Internal review</small>
+{% if internal_reviews %}<h2>Awaiting your delivery decision</h2><ul class="rows">{% for v in internal_reviews %}<li class="row-content"><small>{{ v.shared.account }} · Internal approval requested</small>
 <a href="{% url 'version_detail' workspace.pk v.handoff_id v.pk %}">{{ v.shared.opportunity }} · v{{ v.number }}</a></li>{% endfor %}</ul>{% endif %}
-{% include "handoff/invitation_list.html" %}
+{% if invitations %}<h2>Agreements shared with you</h2>{% include "handoff/invitation_list.html" %}{% endif %}
 {% if not invitations and not internal_reviews %}<p class="empty-small">No reviews assigned to you.</p>{% endif %}{% endblock %}

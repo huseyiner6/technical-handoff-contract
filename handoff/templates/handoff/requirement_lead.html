@@ -1,0 +1,19 @@
+<section class="agreement-lead" id="{{ req.id }}" aria-labelledby="scope-{{ req.id }}">
+    <div class="commitment">
+        <p class="kicker">Delivery scope · {{ req.id }} · {{ req.decision }}</p>
+        <h2 id="scope-{{ req.id }}">{{ req.rationale|default:req.title }}</h2>
+        {% for note in req.notes %}{% if note.kind == "Exclusion" %}
+            <div class="scope-exclusion" id="{{ note.id }}">
+                <span class="kicker">{{ note.id }} · Exclusion</span>
+                <p>{{ note.description }}</p>
+            </div>
+        {% endif %}{% endfor %}
+    </div>
+    {% if req.criteria %}<div class="agreement-rules">
+        {% for ac in req.criteria %}<section id="{{ ac.id }}">
+            <h3 class="kicker">{{ ac.id }} · Pass condition</h3>
+            <p>{{ ac.pass_rule|default:"Pass condition pending." }}</p>
+            <small>Verification owner · {{ ac.owner|default:"Unassigned" }}</small>
+        </section>{% endfor %}
+    </div>{% endif %}
+</section>
