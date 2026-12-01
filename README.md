@@ -59,3 +59,12 @@ The full suite includes a real Chromium workflow. A test failure, skip or empty 
 ## Bundled assets
 
 Fictional local identities and account names live in [examples/workspaces.json](examples/workspaces.json). DM Sans and Instrument Serif are distributed under the SIL Open Font License. Their license texts accompany the font files in [handoff/static/handoff/fonts](handoff/static/handoff/fonts).
+
+## Draft and evidence walkthrough
+
+1. Sign in as the solutions engineer, open a workspace and choose **Create handoff**. Enter the opportunity or CRM reference and choose **Save draft**. Missing deal details link back to the editor. Search the workspace by customer account, opportunity or external ID to reopen it.
+2. Use **Edit deal details** to assign registered members. Choose customer reviewers and viewers from the deal's customer account. The handoff owner and an assigned workspace administrator can manage the team. Assigned internal contributors can record deal context and evidence. Assigned implementation leads can inspect the draft. Guest review uses shared versions.
+3. Choose **Capture evidence**. Select the artifact type, enter its origin and exact locator, choose quotation or observation, and paste the private capture. For POC evidence enter the criterion, expected and observed results, and status. Engineers can write a separate customer-shareable excerpt. The app retains the local capture if an external source goes offline.
+4. Open **Add source revision** on an evidence page to save a new capture. The **Source revisions** list reopens each original locator and excerpt. If another person saves a change first, reopen the current revision before editing again.
+
+The **Cedar invoice integration** example in Northline contains the discovery transcript at 18:42, POC worksheet row 12 and both revisions of the SOW at clause 4.1. The fictional source material is included in [cedar-evidence.json](examples/cedar-evidence.json).

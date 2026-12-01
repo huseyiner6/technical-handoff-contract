@@ -1,0 +1,28 @@
+{% extends "handoff/base.html" %}
+{% block title %}{{ revision.title }} · Revision {{ revision.number }}{% endblock %}
+{% block crumb %}<span aria-hidden="true">/</span><a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">{{ handoff }}</a><span aria-hidden="true">/</span>S-{{ source.pk }}{% endblock %}
+{% block content %}
+<header class="heading-line"><div><small>{{ source.get_category_display }} · S-{{ source.pk }} · REV-{{ revision.pk }}</small>
+    <h1>{{ revision.title }}</h1><p>Revision {{ revision.number }} · {{ revision.locator }}</p></div>
+    {% if can_edit %}<a class="btn primary" href="{% url 'evidence_revise' workspace.pk handoff.pk source.pk %}">Add source revision</a>{% endif %}
+</header>
+<div class="evidence-layout"><section class="panel" aria-label="Capture">
+    <h2>{{ revision.get_kind_display }}</h2><p class="capture-text excerpt">{{ revision.private_excerpt }}</p>
+    <dl class="fact-grid">
+        <div><dt>Origin</dt><dd>{{ revision.origin }}</dd></div>
+        <div><dt>Locator</dt><dd>{{ revision.locator }}</dd></div>
+        {% if revision.source_version %}<div><dt>Source version or date</dt><dd>{{ revision.source_version }}</dd></div>{% endif %}
+        <div><dt>Captured by</dt><dd>{{ revision.author.get_full_name|default:revision.author.username }}</dd></div>
+        <div><dt>Captured at</dt><dd>{{ revision.captured_at|date:"Y-m-d H:i:s T" }}</dd></div>
+        {% if revision.external_url %}<div class="wide"><dt>External source</dt><dd><a href="{{ revision.external_url }}" rel="noreferrer">{{ revision.external_url }}</a></dd></div>{% endif %}
+    </dl>
+    {% if source.category == "poc" %}<h3>POC result</h3><dl class="fact-grid">
+        <div><dt>Criterion</dt><dd>{{ revision.criterion }}</dd></div><div><dt>Expected</dt><dd>{{ revision.expected }}</dd></div>
+        <div><dt>Observed</dt><dd>{{ revision.observed }}</dd></div><div><dt>Status</dt><dd>{{ revision.get_result_display }}</dd></div>
+    </dl>{% endif %}
+    <h3>Customer-shareable excerpt</h3><p class="excerpt">{{ revision.published_excerpt|default:"No excerpt selected for sharing." }}</p>
+</section><aside class="panel" aria-label="Source revisions"><h2>Source revisions</h2>
+    <ul>{% for rev in revisions %}<li><a {% if revision.pk == rev.pk %}aria-current="page"{% endif %} href="{% url 'evidence_detail' workspace.pk handoff.pk source.pk rev.pk %}">Revision {{ rev.number }}</a>
+    {% if rev.source_version %} · {{ rev.source_version }}{% endif %}</li>{% endfor %}</ul>
+</aside></div>
+{% endblock %}

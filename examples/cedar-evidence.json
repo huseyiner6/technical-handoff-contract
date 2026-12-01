@@ -1,0 +1,60 @@
+{
+  "opportunity": "Cedar invoice integration",
+  "crm_reference": "NORTH-017",
+  "crm_context": "Cedar Retail is preparing its billing integration for delivery.",
+  "customer_contact": "Priya, Cedar Retail technical owner",
+  "sources": [
+    {
+      "category": "discovery",
+      "revisions": [
+        {
+          "title": "Cedar discovery transcript",
+          "origin": "Northline discovery call",
+          "source_version": "2026-04-08",
+          "locator": "18:42",
+          "external_url": "https://calls.example.invalid/cedar/discovery",
+          "kind": "quote",
+          "private_excerpt": "Your invoices will sync in near-real time as they are created."
+        }
+      ]
+    },
+    {
+      "category": "poc",
+      "revisions": [
+        {
+          "title": "Invoice export POC worksheet",
+          "origin": "Northline evaluation team",
+          "source_version": "Evaluation 1",
+          "locator": "Invoice export sheet, row 12",
+          "kind": "observation",
+          "private_excerpt": "The batch ran once overnight. All 500 staged invoices arrived in the destination.",
+          "criterion": "Nightly invoice delivery",
+          "expected": "Export 500 staged invoices in one nightly run.",
+          "observed": "The nightly run delivered all 500 invoices.",
+          "result": "passed"
+        }
+      ]
+    },
+    {
+      "category": "sow",
+      "revisions": [
+        {
+          "title": "Cedar statement of work",
+          "origin": "Northline commercial team",
+          "source_version": "SOW revision 1",
+          "locator": "Page 3, clause 4.1",
+          "kind": "quote",
+          "private_excerpt": "Northline will provide an invoice export. The parties will confirm the delivery frequency."
+        },
+        {
+          "title": "Cedar statement of work",
+          "origin": "Northline commercial team",
+          "source_version": "SOW revision 2",
+          "locator": "Page 3, clause 4.1",
+          "kind": "quote",
+          "private_excerpt": "The invoice integration delivers a nightly export to Cedar Retail."
+        }
+      ]
+    }
+  ]
+}

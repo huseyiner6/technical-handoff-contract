@@ -6,7 +6,8 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from handoff.models import Account, ExampleIdentity, Membership, Workspace
+from handoff.drafts import record_event
+from handoff.models import Account, ExampleIdentity, Handoff, Membership, SourceRevision, Workspace
 
 FIXTURE = Path(settings.BASE_DIR) / "examples" / "workspaces.json"
 EXAMPLE_PASSWORD = "Nightly-Example-500"
@@ -41,4 +42,30 @@ class Command(BaseCommand):
                 Membership.objects.get_or_create(workspace=workspace, user=user, defaults={
                     "role": row["role"], "is_admin": row.get("admin", False), "account": account,
                 })
+            if workspace.fixture_key == "northline-example":
+                self.seed_handoff(workspace)
         self.stdout.write(self.style.SUCCESS("Fictional workspaces and local identities are ready."))
+
+    @staticmethod
+    def seed_handoff(workspace):
+        fixture = json.loads(FIXTURE.with_name("cedar-evidence.json").read_text())
+        sources = fixture.pop("sources")
+        author = workspace.memberships.get(user__username="demo.maya")
+        handoff, created = Handoff.objects.get_or_create(
+            workspace=workspace, fixture_key="cedar-invoice", defaults={
+                **fixture, "owner": author, "account": workspace.accounts.get(name="Cedar Retail"),
+                "lead": workspace.memberships.get(user__username="demo.daniel"),
+                "customer_reviewer": workspace.memberships.get(user__username="demo.priya"),
+            }
+        )
+        if not created:
+            return
+        record_event(handoff, author.user, "draft.created", item_id=f"H-{handoff.pk}")
+        for row in sources:
+            source = handoff.sources.create(category=row["category"])
+            for number, fields in enumerate(row["revisions"], 1):
+                revision = SourceRevision.objects.create(source=source, number=number, author=author.user, **fields)
+                handoff.revision += 1
+                action = "source.captured" if number == 1 else "source.revised"
+                record_event(handoff, author.user, action, item_id=f"S-{source.pk}/REV-{revision.pk}")
+        handoff.save(update_fields=["revision", "updated_at"])

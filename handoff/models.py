@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -52,6 +54,10 @@ class Membership(models.Model):
         ]
 
     @property
+    def display_name(self):
+        return self.user.get_full_name() or self.user.username
+
+    @property
     def is_guest(self):
         return self.role in (self.Role.CUSTOMER, self.Role.VIEWER)
 
@@ -60,3 +66,120 @@ class ExampleIdentity(models.Model):
     """Mark the users provisioned by the optional local example command."""
     key = models.SlugField(unique=True)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+
+
+class Handoff(models.Model):
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="handoffs")
+    fixture_key = models.CharField(max_length=64, blank=True, editable=False)
+    account = models.ForeignKey(Account, null=True, blank=True, on_delete=models.SET_NULL)
+    opportunity = models.CharField(max_length=180, blank=True)
+    crm_reference = models.CharField(max_length=500, blank=True)
+    crm_context = models.TextField(blank=True)
+    signature_date = models.DateField(null=True, blank=True)
+    owner = models.ForeignKey(Membership, null=True, blank=True, on_delete=models.SET_NULL, related_name="owned_handoffs")
+    lead = models.ForeignKey(Membership, null=True, blank=True, on_delete=models.SET_NULL, related_name="delivery_handoffs")
+    customer_contact = models.CharField(max_length=180, blank=True)
+    customer_reviewer = models.ForeignKey(Membership, null=True, blank=True, on_delete=models.SET_NULL, related_name="customer_handoffs")
+    contributors = models.ManyToManyField(Membership, blank=True, related_name="contributed_handoffs")
+    viewers = models.ManyToManyField(Membership, blank=True, related_name="viewable_handoffs")
+    revision = models.PositiveIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "-pk"]
+        constraints = [models.UniqueConstraint(fields=["workspace", "fixture_key"], condition=~models.Q(fixture_key=""),
+                                               name="unique_handoff_fixture")]
+
+    def __str__(self):
+        return self.opportunity or self.crm_reference or f"Handoff {self.pk}"
+
+    def missing_details(self):
+        needed = []
+        if not self.account_id:
+            needed.append(("account", "Customer account"))
+        if not self.opportunity and not self.crm_reference:
+            needed.append(("opportunity", "Opportunity name or reference"))
+        if not self.owner_id or self.owner.role != Membership.Role.ENGINEER:
+            needed.append(("owner", "Handoff owner"))
+        if not self.lead_id or self.lead.role != Membership.Role.LEAD:
+            needed.append(("lead", "Implementation lead"))
+        if not self.customer_contact and not self.customer_reviewer_id:
+            needed.append(("customer_contact", "Customer contact"))
+        reviewer = self.customer_reviewer
+        if not reviewer or reviewer.role != Membership.Role.CUSTOMER or reviewer.account_id != self.account_id:
+            needed.append(("customer_reviewer", "Customer technical reviewer"))
+        return needed
+
+    @property
+    def next_action(self):
+        if self.missing_details():
+            return "Complete deal details"
+        if not self.sources.exists():
+            return "Capture evidence"
+        return "Prepare scope"
+
+
+class Source(models.Model):
+    class Category(models.TextChoices):
+        CRM = "crm", "CRM record"
+        DISCOVERY = "discovery", "Discovery transcript"
+        DEMO = "demo", "Demo transcript"
+        POC = "poc", "POC criteria and results"
+        DIAGRAM = "diagram", "Solution diagram"
+        SECURITY = "security", "Security answer"
+        PROPOSAL = "proposal", "Proposal"
+        SOW = "sow", "Statement of work"
+        GAP = "gap", "Product gap"
+        EXCEPTION = "exception", "Exception"
+        WORKAROUND = "workaround", "Promised workaround"
+        CLARIFICATION = "clarification", "Clarification"
+
+    handoff = models.ForeignKey(Handoff, on_delete=models.CASCADE, related_name="sources")
+    category = models.CharField(max_length=20, choices=Category)
+
+
+class SourceRevision(models.Model):
+    class Kind(models.TextChoices):
+        QUOTE = "quote", "Direct quotation"
+        OBSERVATION = "observation", "Operator observation"
+
+    class Result(models.TextChoices):
+        PASSED = "passed", "Passed"
+        PARTIAL = "partial", "Partial"
+        FAILED = "failed", "Failed"
+        UNTESTED = "untested", "Untested"
+
+    source = models.ForeignKey(Source, on_delete=models.CASCADE, related_name="revisions")
+    number = models.PositiveIntegerField()
+    title = models.CharField(max_length=180)
+    origin = models.CharField(max_length=180)
+    source_version = models.CharField(max_length=120, blank=True)
+    locator = models.CharField(max_length=250)
+    external_url = models.URLField(max_length=1000, blank=True)
+    kind = models.CharField(max_length=16, choices=Kind)
+    private_excerpt = models.TextField()
+    published_excerpt = models.TextField(blank=True)
+    criterion = models.TextField(blank=True)
+    expected = models.TextField(blank=True)
+    observed = models.TextField(blank=True)
+    result = models.CharField(max_length=10, choices=Result, blank=True)
+    captured_at = models.DateTimeField(auto_now_add=True)
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ["-number"]
+        constraints = [models.UniqueConstraint(fields=["source", "number"], name="unique_source_revision")]
+
+
+class AuditEvent(models.Model):
+    handoff = models.ForeignKey(Handoff, on_delete=models.CASCADE, related_name="events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=64)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+    item_id = models.CharField(max_length=100, blank=True)
+    version_ref = models.CharField(max_length=100, blank=True)
+    reason = models.TextField(blank=True)
+    correlation_id = models.UUIDField(default=uuid.uuid4, editable=False)
+
+    class Meta:
+        ordering = ["occurred_at", "pk"]

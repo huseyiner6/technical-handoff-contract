@@ -15,3 +15,39 @@ def workspace_member(actor, workspace_id, *, admin=False):
     if admin and not membership.is_admin:
         raise PermissionDenied
     return membership
+
+
+def visible_drafts(member):
+    """Raw draft access requires a current internal role plus an explicit assignment."""
+    from django.db.models import Q
+    from .models import Handoff
+
+    if member.is_guest:
+        return Handoff.objects.none()
+    assigned = Q(contributors=member)
+    if member.role == Membership.Role.ENGINEER:
+        assigned |= Q(owner=member)
+    if member.role == Membership.Role.LEAD:
+        assigned |= Q(lead=member)
+    return member.workspace.handoffs.filter(assigned).select_related(
+        "account", "owner__user", "lead__user", "customer_reviewer__user"
+    ).distinct()
+
+
+def draft_for(actor, workspace_id, handoff_id, *, write=False):
+    member = workspace_member(actor, workspace_id)
+    handoff = get_object_or_404(visible_drafts(member), pk=handoff_id)
+    if write and not can_edit_draft(member, handoff):
+        raise PermissionDenied
+    return member, handoff
+
+
+def can_edit_draft(member, handoff):
+    # Call after assignment has been checked with draft_for or visible_drafts.
+    return member.role in (Membership.Role.ENGINEER, Membership.Role.AE, Membership.Role.PM)
+
+
+def can_assign_team(member, handoff):
+    return not member.is_guest and (member.is_admin or (
+        member.role == Membership.Role.ENGINEER and member.pk == handoff.owner_id
+    ))

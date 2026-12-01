@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
-from handoff import views
+from handoff import deal_views, views
 from handoff.forms import LocalAuthenticationForm
 
 urlpatterns = [
@@ -15,4 +15,16 @@ urlpatterns = [
     path("w/<int:workspace_id>/people/add/", views.member_form, name="member_add"),
     path("w/<int:workspace_id>/people/<int:member_id>/edit/", views.member_form, name="member_edit"),
     path("w/<int:workspace_id>/accounts/new/", views.create_account, name="account_create"),
+]
+
+deal = "w/<int:workspace_id>/handoffs/"
+draft = deal + "<int:handoff_id>/"
+source = draft + "sources/<int:source_id>/"
+urlpatterns += [
+    path(deal + "new/", deal_views.handoff_form, name="handoff_create"),
+    path(draft, deal_views.handoff_detail, name="handoff_detail"),
+    path(draft + "edit/", deal_views.handoff_form, name="handoff_edit"),
+    path(draft + "sources/new/", deal_views.evidence_form, name="evidence_create"),
+    path(source + "revise/", deal_views.evidence_form, name="evidence_revise"),
+    path(source + "<int:revision_id>/", deal_views.evidence_detail, name="evidence_detail"),
 ]

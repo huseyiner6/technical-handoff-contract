@@ -656,3 +656,28 @@ input[type="checkbox"] {
     padding: 21px;
   }
 }
+
+.deal-list { display: grid; gap: 12px; }
+.deal-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 18px; align-items: center; }
+.deal-row h3 { margin-top: 5px; }
+.search-bar { max-width: 580px; margin-bottom: 22px; }
+.search-bar label, .fact-grid dt, .field legend { font-size: 14px; font-weight: 650; }
+.search-bar > div { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
+.search-bar input { min-width: 0; }
+.search-bar button, .search-bar a { flex: none; }
+.fact-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.fact-grid dt { color: var(--muted); }
+.fact-grid dd { margin: 3px 0 0; }
+.fact-grid .wide { grid-column: 1 / -1; }
+.excerpt { white-space: pre-wrap; }
+.capture-text { margin-top: 18px; padding-left: 18px; border-left: 3px solid var(--forest); font-size: 18px; }
+.evidence-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(210px, 1fr); gap: 18px; align-items: start; }
+.evidence-layout .fact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 22px 0; }
+.evidence-layout h3 + p { margin-top: 8px; }
+.evidence-layout aside ul { padding-left: 20px; margin-bottom: 0; }
+.field fieldset { padding: 0; margin: 0; border: 0; }
+.field fieldset label { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+@media (max-width: 760px) {
+  .deal-row, .fact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .evidence-layout { grid-template-columns: minmax(0, 1fr); }
+}

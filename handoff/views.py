@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from .access import memberships_for, workspace_member
+from .deal_views import workspace_list
 from .forms import AccountForm, LocalUserForm, MembershipForm, WorkspaceForm
 from .models import Membership
 
@@ -44,7 +45,7 @@ def create_workspace(request):
 @login_required
 def workspace(request, workspace_id):
     member = workspace_member(request.user, workspace_id)
-    return render(request, "handoff/workspace.html", {"member": member, "workspace": member.workspace})
+    return workspace_list(request, member)
 
 
 @login_required

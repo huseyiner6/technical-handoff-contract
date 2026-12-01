@@ -1,0 +1,16 @@
+{% extends "handoff/base.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block crumb %}{% if handoff.pk %}<span aria-hidden="true">/</span><a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">{{ handoff }}</a>{% endif %}<span aria-hidden="true">/</span>{{ title }}{% endblock %}
+{% block content %}
+<div class="form-page"><h1>{{ title }}</h1>
+    <form method="post" class="panel">
+        {% csrf_token %}
+        {% include "handoff/fields.html" %}
+        {% if stale %}<p><a href="{{ request.path }}">Reopen current revision</a></p>{% endif %}
+        <div class="actions"><button class="btn primary" type="submit">{{ action }}</button>
+        {% if creating %}<a href="{% url 'workspace' workspace.pk %}">Cancel</a>{% else %}<a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">Cancel</a>{% endif %}</div>
+    </form>
+</div>
+{% if evidence %}<script src="{% static 'handoff/evidence.js' %}" defer></script>{% endif %}
+{% endblock %}

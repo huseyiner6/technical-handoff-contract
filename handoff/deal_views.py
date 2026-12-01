@@ -1,0 +1,116 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods
+
+from .access import can_assign_team, can_edit_draft, draft_for, visible_drafts, workspace_member
+from .deal_forms import EvidenceForm, HandoffForm
+from .drafts import StaleDraft, advance_draft, record_event
+from .models import Handoff, Membership, Source
+
+
+def workspace_list(request, member):
+    query = request.GET.get("q", "").strip()
+    drafts = visible_drafts(member)
+    if query:
+        drafts = drafts.filter(Q(opportunity__icontains=query) | Q(crm_reference__icontains=query) | Q(account__name__icontains=query))
+    return render(request, "handoff/workspace.html", {
+        "workspace": member.workspace, "member": member, "drafts": drafts, "query": query,
+        "can_create": member.role == Membership.Role.ENGINEER,
+    })
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def handoff_form(request, workspace_id, handoff_id=None):
+    if handoff_id is None:
+        member = workspace_member(request.user, workspace_id)
+        if member.role != Membership.Role.ENGINEER:
+            raise PermissionDenied
+        handoff = Handoff(workspace=member.workspace)
+    else:
+        member, handoff = draft_for(request.user, workspace_id, handoff_id)
+        if not (can_edit_draft(member, handoff) or can_assign_team(member, handoff)):
+            raise PermissionDenied
+    creating = handoff.pk is None
+    form = HandoffForm(request.POST if request.method == "POST" else None, instance=handoff, member=member)
+    status = 200
+    if request.method == "POST" and form.is_valid():
+        try:
+            if not creating:
+                advance_draft(handoff, form.cleaned_data["expected_revision"])
+            form.save()
+            if creating and handoff.owner_id != member.pk:
+                handoff.contributors.add(member)
+            record_event(handoff, request.user, "draft.created" if creating else "draft.updated", item_id=f"H-{handoff.pk}")
+            messages.success(request, "Draft saved.")
+            if visible_drafts(member).filter(pk=handoff.pk).exists():
+                return redirect("handoff_detail", workspace_id=workspace_id, handoff_id=handoff.pk)
+            return redirect("workspace", workspace_id=workspace_id)
+        except StaleDraft as exc:
+            form.add_error(None, str(exc))
+            status = 409
+    return render(request, "handoff/draft_form.html", {
+        "workspace": member.workspace, "member": member, "handoff": handoff, "form": form,
+        "title": "Create handoff" if creating else "Edit deal details", "action": "Save draft",
+        "creating": creating, "stale": status == 409,
+    }, status=status)
+
+
+@login_required
+def handoff_detail(request, workspace_id, handoff_id):
+    member, handoff = draft_for(request.user, workspace_id, handoff_id)
+    return render(request, "handoff/detail.html", {
+        "member": member, "workspace": member.workspace, "handoff": handoff, "can_edit": can_edit_draft(member, handoff),
+        "can_assign": can_assign_team(member, handoff),
+        "sources": handoff.sources.prefetch_related("revisions").order_by("pk"), "missing": handoff.missing_details(),
+    })
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def evidence_form(request, workspace_id, handoff_id, source_id=None):
+    member, handoff = draft_for(request.user, workspace_id, handoff_id, write=True)
+    source = get_object_or_404(handoff.sources, pk=source_id) if source_id is not None else None
+    form = EvidenceForm(request.POST if request.method == "POST" else None, member=member, handoff=handoff, source=source)
+    status = 200
+    if request.method == "POST" and form.is_valid():
+        try:
+            advance_draft(handoff, form.cleaned_data["expected_revision"])
+        except StaleDraft as exc:
+            form.add_error(None, str(exc))
+            status = 409
+        else:
+            if source is None:
+                source = Source.objects.create(handoff=handoff, category=form.cleaned_data["category"])
+                number = 1
+            else:
+                number = source.revisions.first().number + 1
+            revision = form.save(commit=False)
+            revision.source, revision.number, revision.author = source, number, request.user
+            revision.save()
+            action = "source.captured" if number == 1 else "source.revised"
+            record_event(handoff, request.user, action, item_id=f"S-{source.pk}/REV-{revision.pk}")
+            messages.success(request, f"Source revision {number} saved.")
+            return redirect("evidence_detail", workspace_id=workspace_id, handoff_id=handoff_id,
+                            source_id=source.pk, revision_id=revision.pk)
+    return render(request, "handoff/draft_form.html", {
+        "member": member, "workspace": member.workspace, "handoff": handoff, "form": form, "evidence": True,
+        "title": "Add source revision" if source else "Capture evidence", "action": "Save capture", "stale": status == 409,
+    }, status=status)
+
+
+@login_required
+def evidence_detail(request, workspace_id, handoff_id, source_id, revision_id):
+    member, handoff = draft_for(request.user, workspace_id, handoff_id)
+    source = get_object_or_404(handoff.sources, pk=source_id)
+    revision = get_object_or_404(source.revisions.select_related("author"), pk=revision_id)
+    return render(request, "handoff/evidence.html", {
+        "member": member, "workspace": member.workspace, "handoff": handoff, "source": source, "revision": revision,
+        "revisions": source.revisions.all(), "can_edit": can_edit_draft(member, handoff),
+    })
