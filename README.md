@@ -58,7 +58,7 @@ Install the test browser once. On Linux hosts that need Chromium system librarie
 
 Both commands run the complete release suite, including Chromium and the migration check. To run one development phase, use `./scripts/check-phase NN` with 01 through 06. Tests use temporary databases. A failed check, missing browser, skip or empty suite returns a nonzero exit code.
 
-The suite creates a deal from an empty installation, seeds Cedar alongside it, completes v1 and v2, opens both exported formats, verifies receipts, restarts the application, and checks a backup in a separate database. It exercises keyboard navigation from a failed submission through kickoff and the successor agreement.
+The suite creates a deal from an empty installation, seeds Cedar alongside it, completes v1 and v2, opens both exported formats, verifies receipts, restarts the application, and checks a backup in a separate database. It exercises keyboard navigation from a failed submission through kickoff and the successor agreement. For each version, the test tabs to the labeled file input and checks visible focus. Playwright selects the downloaded JSON there, and the test submits the receipt form by keyboard.
 
 ## Walk through the Cedar agreement
 

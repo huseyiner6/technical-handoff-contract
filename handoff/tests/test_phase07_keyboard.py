@@ -202,11 +202,11 @@ class KeyboardWalkthroughTests(StaticLiveServerTestCase):
             daniel.link("Download JSON")
         saved = folder / pending.value.suggested_filename
         pending.value.save_as(saved)
-        daniel.field("Saved JSON agreement")
-        # The operating system picker is outside the web page. Select the actual downloaded file.
-        with daniel.page.expect_file_chooser() as picker:
-            daniel.keys.press("Enter")
-        picker.value.set_files(saved)
+        file_input = daniel.field("Saved JSON agreement")
+        expect(file_input).to_be_focused()
+        # Playwright supplies the saved download at the native file-picker boundary.
+        file_input.set_input_files(saved)
+        self.assertEqual(file_input.evaluate("input => Array.from(input.files, file => file.name)"), [saved.name])
         daniel.text("Destination reference", "cedar-delivery")
         daniel.button(f"Confirm receipt for v{number}")
         expect(daniel.page.get_by_role("status")).to_contain_text(f"confirms v{number}")
