@@ -3,7 +3,8 @@
 {% block title %}{{ title }}{% endblock %}
 {% block crumb %}{% if handoff.pk %}<span aria-hidden="true">/</span><a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">{{ handoff }}</a>{% endif %}<span aria-hidden="true">/</span>{{ title }}{% endblock %}
 {% block content %}
-<div class="form-page"><h1>{{ title }}</h1>
+<div class="form-page">
+    <header class="heading-line"><div><small>{% if handoff.pk %}{{ handoff }} · revision {{ handoff.revision }}{% else %}{{ workspace.name }}{% endif %}</small><h1>{{ title }}</h1></div></header>
     {% if scope_requirement %}<p class="form-context">{{ scope_requirement }}</p>{% endif %}
     {% if poc_revision %}<p class="form-context">{{ poc_revision.criterion }} · {{ poc_revision.get_result_display }} · {{ poc_revision.observed }}</p>{% endif %}
     <form method="post" class="panel">

@@ -1,8 +1,9 @@
 """Completeness checks used by both the draft editor and candidate submission."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.urls import reverse
 
+from .deal_forms import editable_deal_fields
 from .models import Membership, Requirement, ScopeNote, Source, SourceRevision
 
 
@@ -11,6 +12,30 @@ class Blocker:
     item_id: str
     reason: str
     fix_url: str
+
+
+def blockers_for_member(member, handoff, blockers):
+    """Leave an assignment blocker readable when the linked input is unavailable."""
+    edit_url = reverse("handoff_edit", args=[member.workspace_id, handoff.pk]) + "#id_"
+    fields = editable_deal_fields(member, handoff)
+    return [replace(blocker, fix_url="") if blocker.fix_url.startswith(edit_url)
+            and blocker.fix_url.removeprefix(edit_url) not in fields else blocker for blocker in blockers]
+
+
+def material_conflict_blocker(conflict):
+    if not conflict.material:
+        return None
+    req = conflict.requirement
+    if not (conflict.resolution.strip() and conflict.parties.strip() and conflict.resolved_on and conflict.basis_id):
+        reason = f"Resolve the material conflict on {req.item_id} with the responsible parties and dated evidence."
+        field = "resolution"
+    elif conflict.commercial and conflict.basis.source.category != Source.Category.CLARIFICATION:
+        reason = "Link the responsible parties’ commercial clarification."
+        field = "basis"
+    else:
+        return None
+    url = reverse("scope_edit", args=[req.handoff.workspace_id, req.handoff_id, "conflict", conflict.pk])
+    return Blocker(conflict.item_id, reason, f"{url}#id_{field}")
 
 
 def validate_draft(handoff):
@@ -81,15 +106,9 @@ def validate_draft(handoff):
                 if not complete:
                     block(note.item_id, reason, "scope_edit", "note", note.pk, field=field)
         for conflict in req.conflicts.all():
-            if not conflict.material:
-                continue
-            resolved = bool(conflict.resolution.strip() and conflict.parties.strip() and conflict.resolved_on and conflict.basis_id)
-            if not resolved:
-                block(conflict.item_id, f"Resolve the material conflict on {req.item_id} with the responsible parties and dated evidence.",
-                      "scope_edit", "conflict", conflict.pk, field="resolution")
-            elif conflict.commercial and conflict.basis.source.category != Source.Category.CLARIFICATION:
-                block(conflict.item_id, "Link the responsible parties’ commercial clarification.",
-                      "scope_edit", "conflict", conflict.pk, field="basis")
+            blocker = material_conflict_blocker(conflict)
+            if blocker:
+                blockers.append(blocker)
 
     in_scope_criteria = handoff.criteria.filter(requirement__decision=Requirement.Decision.IN)
     linked_criteria = handoff.go_live_criteria.all()

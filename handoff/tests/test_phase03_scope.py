@@ -33,6 +33,42 @@ class ScopeServerTests(TestCase):
         self.deal.refresh_from_db()
         return {b.fix_url.rsplit("#id_", 1)[-1] for b in validate_draft(self.deal) if b.item_id == item}
 
+    def test_working_conflicts_keep_statement_order_and_exact_pinned_revisions_by_role(self):
+        source_revisions = [self.transcript, self.sow]
+        additional = self.req.conflicts.create(first=self.sow, second=self.transcript,
+                                               disputed_claim="Which agreement sets the cutoff?")
+        self.req.conflicts.create(first=self.sow, second=self.transcript, material=False,
+                                  disputed_claim="Confirm the meeting agenda.")
+        scope = self.url("scope_matrix")
+        result = self.client.get(scope)
+        cases = result.context["material_conflicts"]
+        self.assertEqual(len(cases), 2)
+        self.assertEqual(cases[0].statements, list(zip(source_revisions, ("Contradicts", "Supports"))))
+        self.assertEqual(cases[1].pk, additional.pk)
+        self.assertEqual(cases[1].statements, list(zip(reversed(source_revisions), ("Supports", "Contradicts"))))
+        self.assertContains(result, 'class="btn conflict-action"', count=2)
+        self.client.force_login(self.deal.lead.user)
+        result = self.client.get(scope)
+        self.assertContains(result, self.transcript.private_excerpt)
+        self.assertNotContains(result, 'class="btn conflict-action"')
+        self.client.force_login(self.deal.customer_reviewer.user)
+        denied = self.client.get(scope)
+        self.assertNotContains(denied, self.transcript.private_excerpt, status_code=404)
+
+    def test_contributor_sees_assignment_blockers_without_broken_form_links(self):
+        from django.contrib.auth import get_user_model
+        member = Membership.objects.create(workspace=self.deal.workspace, role=Membership.Role.AE,
+                                           user=get_user_model().objects.create_user("assigned-ae"))
+        draft = Handoff.objects.create(workspace=self.deal.workspace, owner=self.deal.owner)
+        draft.contributors.add(member)
+        self.client.force_login(member.user)
+        args = [draft.workspace_id, draft.pk]
+        response = self.client.get(reverse("readiness", args=args))
+        deal_edit = reverse("handoff_edit", args=args)
+        self.assertContains(response, "Complete customer account.")
+        self.assertNotContains(response, deal_edit + "#id_account")
+        self.assertContains(response, deal_edit + "#id_opportunity")
+
     def test_partial_handoff_blockers_name_owners_reviewer_outcome_scope_and_go_live(self):
         draft = Handoff.objects.create(workspace=self.deal.workspace, owner=self.deal.owner, opportunity="New evaluation")
         draft.contributors.add(self.deal.owner)

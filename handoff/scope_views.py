@@ -11,7 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .access import can_edit_draft, draft_for, has_editor_role
 from .drafts import StaleDraft, advance_draft, record_event
 from .models import Conflict, Criterion, Handoff, PocDisposition, Requirement, ScopeNote, Source
-from .readiness import validate_draft
+from .readiness import blockers_for_member, validate_draft
 from .review_views import RevisionForm, closed_draft_conflict
 from .reviews import is_author
 from .scope_forms import ConflictForm, CriterionForm, NoteForm, PlanForm, PocForm, RequirementForm, draft_revisions
@@ -21,12 +21,13 @@ from .scope_forms import ConflictForm, CriterionForm, NoteForm, PlanForm, PocFor
 @require_GET
 def scope_matrix(request, workspace_id, handoff_id, check=False):
     member, handoff = draft_for(request.user, workspace_id, handoff_id)
-    blockers = validate_draft(handoff)
+    blockers = blockers_for_member(member, handoff, validate_draft(handoff))
     grouped = defaultdict(list)
     for blocker in blockers:
         grouped[blocker.item_id].append(blocker)
     only_unresolved = request.GET.get("filter") == "unresolved"
     requirements = []
+    material_conflicts = []
     for req in handoff.requirements.select_related("owner__user").prefetch_related(
             "evidence__revision__source", "criteria__owner__user", "notes__owner__user",
             "conflicts__first__source", "conflicts__second__source", "conflicts__basis__source", "conflicts__recorded_by"):
@@ -34,6 +35,11 @@ def scope_matrix(request, workspace_id, handoff_id, check=False):
         details = [*req.criteria.all(), *req.notes.all(), *req.conflicts.all()]
         for detail in details:
             detail.blockers = grouped[detail.item_id]
+        for issue in req.conflicts.all():
+            if issue.blockers:
+                relations = {link.revision_id: link.get_relation_display() for link in req.evidence.all()}
+                issue.statements = [(rev, relations.get(rev.pk)) for rev in (issue.first, issue.second)]
+                material_conflicts.append(issue)
         has_open_issue = any(issue for issue in req.conflicts.all() if not issue.resolved_on)
         if not only_unresolved or req.blockers or has_open_issue or any(item.blockers for item in details):
             requirements.append(req)
@@ -42,7 +48,7 @@ def scope_matrix(request, workspace_id, handoff_id, check=False):
         revision.blockers = grouped[f"POC-{revision.pk}"]
     return render(request, "handoff/scope.html", {
         "member": member, "workspace": member.workspace, "handoff": handoff, "can_edit": can_edit_draft(member, handoff),
-        "requirements": requirements, "pocs": pocs, "blockers": blockers, "checked": check,
+        "requirements": requirements, "material_conflicts": material_conflicts, "pocs": pocs, "blockers": blockers, "checked": check,
         "only_unresolved": only_unresolved, "can_submit": is_author(member, handoff) and handoff.draft_open,
     })
 

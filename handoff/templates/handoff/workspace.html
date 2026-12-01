@@ -21,10 +21,15 @@
         <article class="panel deal-row">
             <div><small>{{ handoff.account|default:"Account pending" }} · H-{{ handoff.pk }}</small>
             <h2><a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">{{ handoff }}</a></h2></div>
-            <div><small>Owner</small><p>{{ handoff.owner.display_name|default:"Unassigned" }}</p></div>
-            <div><small>Working version</small>{% with active=handoff.active_candidate %}{% if active %}<p><a href="{% url 'version_detail' workspace.pk handoff.pk active.pk %}">v{{ active.number }} · {{ active.get_state_display }}</a></p>{% elif handoff.draft_open %}<p>{% if handoff.pending_change %}Amendment draft · v{{ handoff.next_version_number }}{% else %}Draft{% endif %} · revision {{ handoff.revision }}</p>{% endif %}{% endwith %}
-            {% if handoff.current_version_id %}<a href="{% url 'version_detail' workspace.pk handoff.pk handoff.current_version_id %}">Current baseline · v{{ handoff.current_version.number }}</a>{% else %}<small>No accepted version</small>{% endif %}</div>
-            <div><small>Next action</small><p>{{ handoff.next_action }}</p></div>
+            <dl class="deal-facts">
+                <div><dt>Handoff owner</dt><dd>{{ handoff.owner.display_name|default:"Unassigned" }}</dd></div>
+                <div><dt>Current agreement</dt><dd>{% if handoff.current_version_id %}<a href="{% url 'version_detail' workspace.pk handoff.pk handoff.current_version_id %}">Current baseline · v{{ handoff.current_version.number }}</a>{% else %}No accepted version{% endif %}</dd></div>
+                <div><dt>Working version</dt><dd>{% with active=handoff.active_candidate %}{% if active %}<a href="{% url 'version_detail' workspace.pk handoff.pk active.pk %}">v{{ active.number }} · {{ active.get_state_display }}</a>
+                {% elif handoff.draft_open %}{% if handoff.pending_change %}Amendment draft{% else %}Draft{% endif %} · v{{ handoff.next_version_number }} · revision {{ handoff.revision }}
+                {% else %}No working candidate{% endif %}{% endwith %}</dd></div>
+            </dl>
+            <div class="deal-next"><small>Next action</small>{% if handoff.next_action != handoff.action_label %}<p>{{ handoff.next_action }}</p>{% endif %}
+            <a href="{{ handoff.action_url }}">{{ handoff.action_label }}</a></div>
         </article>
         {% endfor %}
     </div>

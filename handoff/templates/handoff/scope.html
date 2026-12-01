@@ -1,14 +1,41 @@
 {% extends "handoff/base.html" %}
 {% block title %}Scope matrix · {{ handoff }}{% endblock %}
-{% block crumb %}<span aria-hidden="true">/</span><a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">{{ handoff }}</a><span aria-hidden="true">/</span>Scope{% endblock %}
+{% block crumb %}<span aria-hidden="true">/</span><a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">{{ handoff }}</a><span aria-hidden="true">/</span><span aria-current="page">Scope</span>{% endblock %}
 {% block content %}
-<header class="heading-line"><div><small>{{ handoff }} · {% if handoff.draft_open %}Draft revision {{ handoff.revision }}{% else %}Working record · {{ handoff.next_action }}{% endif %}</small><h1>Scope matrix</h1></div>
-<a class="btn primary" href="{% url 'readiness' workspace.pk handoff.pk %}#readiness">Check readiness</a></header>
-{% if checked %}<section class="panel readiness" id="readiness" aria-labelledby="readiness-title" tabindex="-1">
-{% include "handoff/submit_controls.html" %}
-{% if not handoff.draft_open %}<h2 id="readiness-title">Working record</h2><p>{{ handoff.next_action }}</p>
-{% elif blockers %}<h2 id="readiness-title">{{ blockers|length }} review blocker{{ blockers|pluralize }}</h2>{% include "handoff/blockers.html" with items=blockers %}
-{% else %}<h2 id="readiness-title">Ready for review</h2><p>All submission checks passed for draft revision {{ handoff.revision }}.</p>{% endif %}</section>{% endif %}
+<header class="heading-line">
+    <div><small>{{ handoff.account|default:"Account pending" }} · H-{{ handoff.pk }}</small>
+        <h1>Scope &amp; evidence</h1>
+        <p>{{ handoff }} · {% if handoff.draft_open %}Draft revision {{ handoff.revision }}{% else %}{{ handoff.next_action }}{% endif %}</p></div>
+    <a class="btn" href="{% url 'readiness' workspace.pk handoff.pk %}#readiness">Check readiness</a>
+</header>
+{% if checked %}<section class="panel readiness{% if blockers %} has-blockers{% endif %}" id="readiness" aria-labelledby="readiness-title" tabindex="-1">
+    {% if not handoff.draft_open %}<h2 id="readiness-title">Working record</h2><p>{{ handoff.next_action }}</p>
+    {% elif blockers %}<h2 id="readiness-title">{{ blockers|length }} review blocker{{ blockers|pluralize }}</h2>{% include "handoff/blockers.html" with items=blockers %}
+    {% else %}<h2 id="readiness-title">Ready for review</h2><p>All submission checks passed for draft revision {{ handoff.revision }}.</p>{% endif %}
+    {% include "handoff/submit_controls.html" %}
+</section>{% endif %}
+{% for issue in material_conflicts %}
+<section id="{{ issue.item_id }}" class="conflict-case" aria-label="{{ issue.item_id }} · Material conflict">
+    {% include "handoff/conflict_band.html" with blocker=issue.blockers.0 requirement_url="" %}
+    <h3>Competing evidence</h3>
+    <div class="source-pair">
+    {% for rev, relation in issue.statements %}
+        <article class="pinned-statement">
+            <p class="kicker">{{ rev.source.get_category_display }} · rev {{ rev.number }}</p>
+            <h4><a href="{% url 'evidence_detail' workspace.pk handoff.pk rev.source_id rev.pk %}">{{ rev.title }}</a></h4>
+            <p class="source-meta">{{ rev.origin }} · {{ rev.locator }}</p>
+            <p class="statement-kind">{{ rev.get_kind_display }}{% if relation %} · {{ relation }} {{ issue.requirement.item_id }}{% endif %}</p>
+            {% if rev.kind == "quote" %}<blockquote>{{ rev.private_excerpt|truncatewords:65 }}</blockquote>
+            {% else %}<p class="observation">{{ rev.private_excerpt|truncatewords:65 }}</p>{% endif %}
+        </article>
+    {% endfor %}
+    </div>
+    {% for link in issue.requirement.evidence.all %}{% with rev=link.revision %}{% if rev.source.category == "poc" %}
+    <div class="evaluation-note"><span class="kicker">POC · {{ rev.get_result_display }}</span>
+        <p>{{ rev.observed }} <a href="#POC-{{ rev.pk }}">{{ rev.locator }}</a></p></div>
+    {% endif %}{% endwith %}{% endfor %}
+</section>
+{% endfor %}
 <section class="panel">
 <div class="section-head compact"><h2>Customer outcome</h2>{% if can_edit %}<a href="{% url 'scope_plan' workspace.pk handoff.pk %}">Edit outcome and go-live</a>{% endif %}</div>
 <p class="excerpt">{{ handoff.outcome|default:"Outcome pending." }}</p>
@@ -29,12 +56,13 @@
 <h4>Evidence references</h4>
 {% for link in req.evidence.all %}<details><summary>{{ link.get_relation_display }} · {{ link.revision.title }} · rev {{ link.revision.number }}</summary>
 <p class="excerpt">{{ link.revision.private_excerpt }}</p>{% include "handoff/source_link.html" with rev=link.revision %}</details>{% empty %}<p>No sources linked.</p>{% endfor %}
-{% for issue in req.conflicts.all %}<section class="scope-entry" id="{{ issue.item_id }}"><h4>{{ issue.item_id }} · {% if issue.material %}Material{% else %}Recorded{% endif %} conflict</h4>
-<p>{{ issue.disputed_claim }}</p><ul><li>{% include "handoff/source_link.html" with rev=issue.first %}</li><li>{% include "handoff/source_link.html" with rev=issue.second %}</li></ul>
+{% for issue in req.conflicts.all %}<section class="scope-entry"{% if not issue.blockers %} id="{{ issue.item_id }}"{% endif %}><h4>{{ issue.item_id }} · {% if issue.material %}Material{% else %}Recorded{% endif %} conflict</h4>
+{% if issue.blockers %}<p><a href="#{{ issue.item_id }}">Compare the disputed statements</a></p>
+{% else %}<p>{{ issue.disputed_claim }}</p><ul><li>{% include "handoff/source_link.html" with rev=issue.first %}</li><li>{% include "handoff/source_link.html" with rev=issue.second %}</li></ul>
 {% if issue.resolved_on %}<p>Resolved {{ issue.resolved_on|date:"Y-m-d" }} by {{ issue.parties }}. Recorded by {{ issue.recorded_by.get_full_name|default:issue.recorded_by.username }}.</p><p>{{ issue.resolution }}</p>{% include "handoff/source_link.html" with rev=issue.basis %}
-{% else %}<p>Awaiting resolution.</p>{% endif %}
+{% else %}<p>Awaiting resolution.</p>{% endif %}{% endif %}
 {% include "handoff/blockers.html" with items=issue.blockers %}
-{% if can_edit %}<a href="{% url 'scope_edit' workspace.pk handoff.pk 'conflict' issue.pk %}">{% if issue.resolved_on %}Edit resolution{% else %}Resolve conflict{% endif %}</a>{% endif %}</section>{% endfor %}
+{% if can_edit %}<a href="{% url 'scope_edit' workspace.pk handoff.pk 'conflict' issue.pk %}#id_resolution">{% if issue.resolved_on %}Edit resolution{% else %}Resolve conflict{% endif %}</a>{% endif %}</section>{% endfor %}
 {% for ac in req.criteria.all %}<section class="scope-entry" id="{{ ac.item_id }}"><h4>{{ ac }}</h4>
 <dl class="fact-grid"><div><dt>Operating conditions</dt><dd>{{ ac.conditions|default:"Pending" }}</dd></div><div><dt>Verification procedure</dt><dd>{{ ac.procedure|default:"Pending" }}</dd></div>
 <div><dt>Observable pass condition</dt><dd>{{ ac.pass_rule|default:"Pending" }}</dd></div><div><dt>Verification owner</dt><dd>{{ ac.owner.display_name|default:"Unassigned" }}</dd></div></dl>
@@ -46,7 +74,7 @@
 {% if can_edit %}<nav class="scope-actions" aria-label="Add to {{ req.item_id }}"><a href="{% url 'scope_add' workspace.pk handoff.pk req.pk 'criterion' %}">Add criterion</a>
 <a href="{% url 'scope_add' workspace.pk handoff.pk req.pk 'note' %}">Add scope note or obligation</a><a href="{% url 'scope_add' workspace.pk handoff.pk req.pk 'conflict' %}">Flag conflict</a></nav>{% endif %}
 </article>{% empty %}<p class="empty-small">No {% if only_unresolved %}unresolved {% endif %}requirements.</p>{% endfor %}</div>
-{% if pocs %}<section><h2 class="section-head">POC dispositions</h2><div class="scope-list">{% for rev in pocs %}<article class="panel">
+{% if pocs %}<section><h2 class="section-head">POC dispositions</h2><div class="scope-list">{% for rev in pocs %}<article class="panel" id="POC-{{ rev.pk }}">
 <h3>POC-{{ rev.pk }} · {{ rev.criterion }}</h3><p>{{ rev.get_result_display }} · {{ rev.observed }}</p>
 {% include "handoff/source_link.html" with rev=rev %}
 {% if rev.disposition.criterion_id %}<p>Mapped to <a href="#{{ rev.disposition.criterion.item_id }}">{{ rev.disposition.criterion }}</a></p>{% endif %}

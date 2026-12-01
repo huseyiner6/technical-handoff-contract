@@ -1,0 +1,6 @@
+<div class="conflict-band">
+    <p class="kicker">Material conflict · {{ issue.item_id }}</p>
+    {% if can_edit %}<a class="btn conflict-action" href="{{ blocker.fix_url }}">Resolve {{ issue.item_id }}</a>{% endif %}
+    <h2><a href="{{ requirement_url }}#{{ issue.requirement.item_id }}">{{ issue.requirement }}</a></h2>
+    <p class="disputed-claim">{{ issue.disputed_claim }}</p>
+</div>

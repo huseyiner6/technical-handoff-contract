@@ -4,14 +4,32 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from .access import can_assign_team, can_edit_draft, draft_for, has_editor_role, visible_drafts, workspace_member
-from .deal_forms import EvidenceForm, HandoffForm
+from .deal_forms import EvidenceForm, HandoffForm, editable_deal_fields
 from .drafts import StaleDraft, advance_draft, record_event
-from .models import Handoff, Membership, Source
+from .models import Conflict, ContractVersion, Handoff, Membership, Source
+from .readiness import material_conflict_blocker
 from .review_views import closed_draft_conflict, reassign_form
-from .reviews import is_author, live_invitations
+from .reviews import current_reviewer, is_author, live_invitations
+
+
+def workspace_action(member, handoff):
+    args = [member.workspace_id, handoff.pk]
+    candidate = handoff.active_candidate
+    if candidate:
+        reviewer = candidate.state == ContractVersion.State.INTERNAL and current_reviewer(member, candidate)
+        return ("Review candidate" if reviewer else "View candidate", reverse("version_detail", args=[*args, candidate.pk]))
+    if handoff.current_version_id and not handoff.pending_change:
+        return ("View agreement", reverse("version_detail", args=[*args, handoff.current_version_id]))
+    missing = dict(handoff.missing_details())
+    if missing and missing.keys() & editable_deal_fields(member, handoff):
+        return ("Complete deal details", reverse("handoff_edit", args=args))
+    if has_editor_role(member) and not handoff.sources.exists():
+        return ("Capture evidence", reverse("evidence_create", args=args))
+    return ("Prepare scope" if has_editor_role(member) else "Inspect scope", reverse("scope_matrix", args=args))
 
 
 def workspace_list(request, member):
@@ -19,6 +37,8 @@ def workspace_list(request, member):
     drafts = visible_drafts(member)
     if query:
         drafts = drafts.filter(Q(opportunity__icontains=query) | Q(crm_reference__icontains=query) | Q(account__name__icontains=query))
+    for handoff in drafts:
+        handoff.action_label, handoff.action_url = workspace_action(member, handoff)
     return render(request, "handoff/workspace.html", {
         "workspace": member.workspace, "member": member, "drafts": drafts, "query": query,
         "can_create": member.role == Membership.Role.ENGINEER,
@@ -74,12 +94,22 @@ def handoff_form(request, workspace_id, handoff_id=None):
 @login_required
 def handoff_detail(request, workspace_id, handoff_id):
     member, handoff = draft_for(request.user, workspace_id, handoff_id)
+    issues = Conflict.objects.filter(requirement__handoff=handoff, material=True).select_related(
+        "requirement__handoff", "basis__source"
+    ).order_by("requirement__number", "pk")
+    open_issues = []
+    for issue in issues:
+        issue.blocker = material_conflict_blocker(issue)
+        if issue.blocker:
+            open_issues.append(issue)
     return render(request, "handoff/detail.html", {
         "member": member, "workspace": member.workspace, "handoff": handoff, "can_edit": can_edit_draft(member, handoff),
         "can_assign": can_assign_team(member, handoff) and (handoff.draft_open or handoff.active_candidate),
         "can_submit": is_author(member, handoff) and handoff.draft_open,
         "can_amend": is_author(member, handoff) and handoff.current_version_id and not handoff.pending_change,
+        "open_issues": open_issues,
         "sources": handoff.sources.prefetch_related("revisions").order_by("pk"), "missing": handoff.missing_details(),
+        "editable_fields": editable_deal_fields(member, handoff),
     })
 
 

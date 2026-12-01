@@ -3,20 +3,38 @@
 {% block crumb %}<span aria-hidden="true">/</span>H-{{ handoff.pk }}{% endblock %}
 {% block content %}
 <header class="heading-line"><div><small>{{ handoff.account|default:"Account pending" }} · H-{{ handoff.pk }}</small>
-    <h1>{{ handoff }}</h1><p>{% with active=handoff.active_candidate %}{% if active %}v{{ active.number }} · {{ active.get_state_display }}{% elif handoff.draft_open %}{% if handoff.pending_change %}Amendment draft · v{{ handoff.next_version_number }}{% else %}Draft{% endif %} · revision {{ handoff.revision }}{% endif %}{% endwith %}{% if handoff.current_version_id %}<a href="{% url 'version_detail' workspace.pk handoff.pk handoff.current_version_id %}">Current baseline · v{{ handoff.current_version.number }}</a>{% else %} · No accepted version{% endif %}</p></div>
+    <h1>{{ handoff }}</h1><p>{{ handoff.next_action }}</p></div>
     {% if can_edit or can_assign %}<a class="btn" href="{% url 'handoff_edit' workspace.pk handoff.pk %}">{% if handoff.active_candidate %}Reassign reviewers{% else %}Edit deal details{% endif %}</a>{% endif %}
 </header>
-<nav class="tabs" aria-label="Draft sections"><a href="{% url 'scope_matrix' workspace.pk handoff.pk %}">Scope matrix</a><a href="{% url 'readiness' workspace.pk handoff.pk %}">Check readiness</a><a href="{% url 'handoff_history' workspace.pk handoff.pk %}">Handoff history</a></nav>
+{% if open_issues %}{% url 'scope_matrix' workspace.pk handoff.pk as scope_url %}
+    {% include "handoff/conflict_band.html" with issue=open_issues.0 blocker=open_issues.0.blocker requirement_url=scope_url %}
+    {% if open_issues|length > 1 %}<p>{{ open_issues|length }} material conflicts · <a href="{{ scope_url }}">Inspect all conflicts</a></p>{% endif %}
+{% endif %}
+<dl class="version-strip">
+    <div><dt>Current agreement</dt><dd>{% if handoff.current_version_id %}<a href="{% url 'version_detail' workspace.pk handoff.pk handoff.current_version_id %}">Current baseline · v{{ handoff.current_version.number }}</a>{% else %}No accepted version{% endif %}</dd></div>
+    <div><dt>Working version</dt><dd>{% with active=handoff.active_candidate %}{% if active %}<a href="{% url 'version_detail' workspace.pk handoff.pk active.pk %}">v{{ active.number }} · {{ active.get_state_display }}</a>
+        {% elif handoff.draft_open %}{% if handoff.pending_change %}Amendment draft{% else %}Draft{% endif %} · v{{ handoff.next_version_number }} · revision {{ handoff.revision }}
+        {% else %}No working candidate{% endif %}{% endwith %}</dd></div>
+</dl>
+<nav class="tabs" aria-label="Draft sections"><a href="{% url 'scope_matrix' workspace.pk handoff.pk %}">Scope matrix</a><a href="#evidence-heading">Evidence</a><a href="{% url 'readiness' workspace.pk handoff.pk %}#readiness">Check readiness</a><a href="{% url 'handoff_history' workspace.pk handoff.pk %}">Handoff history</a></nav>
 {% if can_amend %}<p><a class="btn primary" href="{% url 'start_amendment' workspace.pk handoff.pk handoff.current_version_id %}">Start a change request</a></p>{% endif %}
 {% include "handoff/submit_controls.html" %}
 {% if handoff.pending_change %}{% include "handoff/change_summary.html" with change=handoff.pending_change parent_number=handoff.current_version.number %}{% endif %}
 {% if handoff.versions.all %}<section class="panel"><h2>Versions</h2><ul>{% for version in handoff.versions.all %}<li><a href="{% url 'version_detail' workspace.pk handoff.pk version.pk %}">v{{ version.number }} · {{ version.get_state_display }}</a></li>{% endfor %}</ul></section>{% endif %}
 {% if missing %}
-<section class="notice" aria-labelledby="missing-label"><h3 id="missing-label">Missing deal details</h3>
-    <ul>{% for field, label in missing %}<li>{% if can_assign %}<a href="{% url 'handoff_edit' workspace.pk handoff.pk %}#id_{{ field }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</li>{% endfor %}</ul>
+<section class="notice" aria-labelledby="missing-label"><h2 id="missing-label">Missing deal details</h2>
+    <ul>{% for field, label in missing %}<li>{% if field in editable_fields %}<a href="{% url 'handoff_edit' workspace.pk handoff.pk %}#id_{{ field }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</li>{% endfor %}</ul>
 </section>{% endif %}
+<section aria-labelledby="evidence-heading">
+    <div class="section-head"><h2 id="evidence-heading">Evidence</h2>
+        {% if can_edit %}<a class="btn primary" href="{% url 'evidence_create' workspace.pk handoff.pk %}">Capture evidence</a>{% endif %}</div>
+    {% if sources %}<ul class="rows">{% for source in sources %}{% with rev=source.revisions.all.0 %}
+        <li><div class="row-content"><small>{{ source.get_category_display }} · S-{{ source.pk }} · Revision {{ rev.number }}</small>
+        <a href="{% url 'evidence_detail' workspace.pk handoff.pk source.pk rev.pk %}">{{ rev.title }}</a><small>{{ rev.locator }}</small></div></li>
+    {% endwith %}{% endfor %}</ul>{% else %}<p class="empty-small">No evidence captured yet.</p>{% endif %}
+</section>
 <section aria-labelledby="details-heading">
-    <h2 id="details-heading">Deal details</h2>
+    <h2 class="section-head" id="details-heading">Deal details</h2>
     <dl class="fact-grid panel">
         <div><dt>Handoff owner</dt><dd>{{ handoff.owner.display_name|default:"Unassigned" }}</dd></div>
         <div><dt>Implementation lead</dt><dd>{{ handoff.lead.display_name|default:"Unassigned" }}</dd></div>
@@ -26,13 +44,5 @@
         <div><dt>Signature date</dt><dd>{{ handoff.signature_date|date:"Y-m-d"|default:"Pending" }}</dd></div>
         {% if handoff.crm_context %}<div class="wide"><dt>CRM context</dt><dd class="excerpt">{{ handoff.crm_context }}</dd></div>{% endif %}
     </dl>
-</section>
-<section aria-labelledby="evidence-heading">
-    <div class="section-head"><h2 id="evidence-heading">Evidence</h2>
-        {% if can_edit %}<a class="btn primary" href="{% url 'evidence_create' workspace.pk handoff.pk %}">Capture evidence</a>{% endif %}</div>
-    {% if sources %}<ul class="rows">{% for source in sources %}{% with rev=source.revisions.all.0 %}
-        <li><div class="row-content"><small>{{ source.get_category_display }} · S-{{ source.pk }} · Revision {{ rev.number }}</small>
-        <a href="{% url 'evidence_detail' workspace.pk handoff.pk source.pk rev.pk %}">{{ rev.title }}</a><small>{{ rev.locator }}</small></div></li>
-    {% endwith %}{% endfor %}</ul>{% else %}<p class="empty-small">No evidence captured yet.</p>{% endif %}
 </section>
 {% endblock %}

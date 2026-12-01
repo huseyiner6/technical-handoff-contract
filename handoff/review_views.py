@@ -15,6 +15,7 @@ from .access import can_assign_team, draft_for, workspace_member, workspace_shel
 from .deal_forms import MemberChoice
 from .drafts import StaleDraft, advance_draft, record_event
 from .models import ChangeRequest, ContractVersion, Membership, ReviewDecision
+from .readiness import blockers_for_member
 from .reviews import (BlockedSubmission, InvitationClosed, ReviewConflict, current_reviewer, decide, invitation_targets,
                       is_author, issue_invite, live_invitations, retire, submit, version_for)
 from .snapshots import review_items, shared_snapshot
@@ -50,7 +51,7 @@ def submit_candidate(request, workspace_id, handoff_id):
     except BlockedSubmission as exc:
         member, handoff = draft_for(request.user, workspace_id, handoff_id)
         return render(request, "handoff/submission_blocked.html", {"member": member, "workspace": member.workspace, "handoff": handoff,
-                      "blockers": exc.blockers, "can_edit": True}, status=422)
+                      "blockers": blockers_for_member(member, handoff, exc.blockers), "can_edit": True}, status=422)
     except (StaleDraft, ReviewConflict) as exc:
         return notice(request, "Submission unavailable", str(exc), reload_url=reverse("handoff_detail", args=[workspace_id, handoff_id]))
     return redirect("version_detail", workspace_id, handoff_id, version.pk)

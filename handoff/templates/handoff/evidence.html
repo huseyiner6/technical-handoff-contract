@@ -7,7 +7,10 @@
     {% if can_edit %}<a class="btn primary" href="{% url 'evidence_revise' workspace.pk handoff.pk source.pk %}">Add source revision</a>{% endif %}
 </header>
 <div class="evidence-layout"><section class="panel" aria-label="Capture">
-    <h2>{{ revision.get_kind_display }}</h2><p class="capture-text excerpt">{{ revision.private_excerpt }}</p>
+    <p class="kicker">Private capture</p><h2>{{ revision.get_kind_display }}</h2>
+    {% if revision.kind == "quote" %}<blockquote class="capture-text excerpt">{{ revision.private_excerpt }}</blockquote>
+    {% else %}<p class="capture-text excerpt">{{ revision.private_excerpt }}</p>{% endif %}
+    {% if revision.requirement_links.all %}<div class="evidence-relations"><h3>Linked requirements</h3><ul>{% for link in revision.requirement_links.all %}<li>{{ link.get_relation_display }} · <a href="{% url 'scope_matrix' workspace.pk handoff.pk %}#{{ link.requirement.item_id }}">{{ link.requirement }}</a></li>{% endfor %}</ul></div>{% endif %}
     <dl class="fact-grid">
         <div><dt>Origin</dt><dd>{{ revision.origin }}</dd></div>
         <div><dt>Locator</dt><dd>{{ revision.locator }}</dd></div>
@@ -20,11 +23,10 @@
         <div><dt>Criterion</dt><dd>{{ revision.criterion }}</dd></div><div><dt>Expected</dt><dd>{{ revision.expected }}</dd></div>
         <div><dt>Observed</dt><dd>{{ revision.observed }}</dd></div><div><dt>Status</dt><dd>{{ revision.get_result_display }}</dd></div>
     </dl>{% endif %}
-    <h3>Customer-shareable excerpt</h3><p class="excerpt">{{ revision.published_excerpt|default:"No excerpt selected for sharing." }}</p>
+    <section class="share-excerpt"><h3>Customer-shareable excerpt</h3><p class="excerpt">{{ revision.published_excerpt|default:"No excerpt selected for sharing." }}</p></section>
 </section><aside class="panel" aria-label="Source revisions"><h2>Source revisions</h2>
-    <ul>{% for rev in revisions %}<li><a {% if revision.pk == rev.pk %}aria-current="page"{% endif %} href="{% url 'evidence_detail' workspace.pk handoff.pk source.pk rev.pk %}">Revision {{ rev.number }}</a>
-    {% if rev.source_version %} · {{ rev.source_version }}{% endif %}</li>{% endfor %}</ul>
-{% if revision.requirement_links.all %}<h3>Linked requirements</h3><ul>{% for link in revision.requirement_links.all %}<li><a href="{% url 'scope_matrix' workspace.pk handoff.pk %}#{{ link.requirement.item_id }}">{{ link.requirement }}</a> · {{ link.get_relation_display }}</li>{% endfor %}</ul>{% endif %}
+    <ul class="revision-history">{% for rev in revisions %}<li><a {% if revision.pk == rev.pk %}aria-current="page"{% endif %} href="{% url 'evidence_detail' workspace.pk handoff.pk source.pk rev.pk %}">Revision {{ rev.number }}</a>
+    {% if rev.source_version %} · {{ rev.source_version }}{% endif %}<small>Locator · {{ rev.locator }}</small></li>{% endfor %}</ul>
 </aside></div>
 {% if revision.raw_removed_at %}<p class="notice">Raw capture removed {{ revision.raw_removed_at|date:"Y-m-d H:i:s T" }}.{% if revision.shared_removed_at %} Published excerpt removed {{ revision.shared_removed_at|date:"Y-m-d H:i:s T" }}.{% endif %}</p>{% endif %}
 {% if member.is_admin and not revision.shared_removed_at %}<section class="panel"><details><summary>Remove source material</summary>

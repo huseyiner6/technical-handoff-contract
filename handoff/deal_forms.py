@@ -72,6 +72,13 @@ class HandoffForm(forms.ModelForm):
         return data
 
 
+def editable_deal_fields(member, handoff):
+    if not handoff.draft_open:
+        return set()
+    form = HandoffForm(instance=handoff, member=member)
+    return {field.name for field in form.visible_fields() if not field.field.disabled}
+
+
 class EvidenceForm(forms.ModelForm):
     expected_revision = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     category = forms.ChoiceField(choices=[("", "Choose a source type"), *Source.Category.choices], label="Source type")
