@@ -1,4 +1,6 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-exec "${PYTHON:-.venv/bin/python}" manage.py test handoff.tests --verbosity 2 "$@"
+python=${PYTHON:-.venv/bin/python}
+"$python" manage.py makemigrations --check --dry-run
+exec "$python" manage.py test handoff.tests --verbosity 2 "$@"

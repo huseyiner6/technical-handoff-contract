@@ -2,7 +2,7 @@
 
 Technical Handoff Contract is a local workspace for agreeing what a customer will receive before implementation starts. Sign in with a separate identity for each participant. Workspace administrators manage internal team roles and customer accounts.
 
-[Local setup](#run-locally) · [Cedar walkthrough](#draft-and-evidence-walkthrough) · [Delivery and kickoff](#delivery-and-kickoff) · [Tests](#tests)
+[Local setup](#run-locally) · [Cedar walkthrough](#walk-through-the-cedar-agreement) · [Delivery and kickoff](#delivery-and-kickoff) · [Tests](#tests)
 
 ## Run locally
 
@@ -19,7 +19,7 @@ Open [the local application](http://127.0.0.1:8000). The local development serve
 
 ### Start empty
 
-Choose **Create an account**, register a local username and password, then select **Create workspace**. The new workspace opens its handoff list. Return to **Workspaces** in the breadcrumb to switch between teams.
+Choose **Create an account**, register a local username and password, then select **Create workspace**. The new workspace opens its handoff list. Choose **Create handoff**, enter an opportunity name and choose **Save draft**. Follow the workspace breadcrumb and search for the name to reopen the draft. Choose **Submit for internal review** to see which deal details, evidence and scope items are still needed. You can return to this independent deal after seeding or resetting the example. Return to **Workspaces** in the breadcrumb to switch between teams.
 
 Other people can register their own local identities from the sign-in page. Open **People & accounts** as an administrator, use **Add account** to register a customer, then use **Add member** to assign a registered username. Customer roles require a customer account. Use **Edit** beside a member to change their assignment.
 
@@ -52,11 +52,23 @@ Install the test browser once. On Linux hosts that need Chromium system librarie
 
 ```sh
 .venv/bin/python -m playwright install chromium
-./scripts/check-phase 01
 ./scripts/check
+./scripts/check-phase 07
 ```
 
-The full suite includes a real Chromium workflow. A test failure, skip or empty suite fails the check. Tests use a separate temporary database.
+Both commands run the complete release suite, including Chromium and the migration check. To run one development phase, use `./scripts/check-phase NN` with 01 through 06. Tests use temporary databases. A failed check, missing browser, skip or empty suite returns a nonzero exit code.
+
+The suite creates a deal from an empty installation, seeds Cedar alongside it, completes v1 and v2, opens both exported formats, verifies receipts, restarts the application, and checks a backup in a separate database. It exercises keyboard navigation from a failed submission through kickoff and the successor agreement.
+
+## Walk through the Cedar agreement
+
+Load the fictional example, then use separate browser profiles for Maya, Daniel and Priya. Follow these steps in order to keep the original delivery and kickoff bound to v1.
+
+1. As Maya, open **Northline → Cedar invoice integration** and choose **Submit for internal review**. Follow the material conflict link to its resolution field, then return to the deal. [Resolve the Cedar scope](#resolve-the-cedar-scope).
+2. Compare Maya’s customer preview with what Priya sees after Daniel approves. Priya acknowledges v1. [Review the agreement](#review-the-agreement).
+3. As Daniel, save the v1 files, open the Markdown, confirm the JSON receipt and record kickoff. [Delivery and kickoff](#delivery-and-kickoff).
+4. As Maya, propose the 2,000-invoice amendment. As Daniel and Priya, compare the versions and approve v2. Download v2 and follow the kickoff event back to v1. [Amend an accepted agreement](#amend-an-accepted-agreement).
+5. Stop and restart the local server with the original data directory. Sign in as Daniel, reopen the current baseline and inspect the earlier kickoff and receipt from history. [Back up and restore](#back-up-and-restore).
 
 ## Bundled assets
 
@@ -79,6 +91,7 @@ The **Cedar invoice integration** example in Northline contains the discovery tr
 4. **Add criterion** to R-17. For AC-17 stage 500 representative invoices by 01:00 UTC, run the nightly export and compare source and destination invoice IDs. Pass when all 500 unique IDs appear exactly once by 02:00 UTC and totals match. Choose Daniel as verification owner. **Edit POC disposition** to map the worksheet to AC-17. A POC can instead carry a documented reason for exclusion.
 5. **Add scope note or obligation** and select **Dependency** and **Open**. Assign Priya the action of providing representative invoice data before user acceptance testing. Record that verification cannot start without those data. The matrix also supports risks, assumptions, product gaps, exceptions and workarounds.
 6. **Edit outcome and go-live**. State that go-live requires passing AC-17 with Cedar's representative data. Select AC-17 and the data dependency, save, and **Check readiness**. The check reports the current draft revision and links each outstanding blocker directly to its field.
+
 ## Review the agreement
 
 1. Maya can open **Preview customer view** before submission. Choose **Submit for internal review** on the deal or readiness page. A blocked submission links to the affected fields. Once submitted, the numbered candidate preserves the shared agreement and the internal evidence together.

@@ -88,13 +88,35 @@ class DeliveryRecoveryBrowserTests(SimpleTestCase):
             folder = root / "delivery"
             folder.mkdir()
             command(data, "migrate", "--noinput")
-            command(data, "seed_example")
             with socket.socket() as probe:
                 probe.bind(("127.0.0.1", int(os.environ.get("HANDOFF_EXAMPLE_PORT", "0"))))
                 port = probe.getsockname()[1]
             browser = playwright.chromium.launch()
             log = root / "server.log"
             with server(data, port, log) as url:
+                # Begin on the same empty installation that will host the seeded example.
+                independent = browser.new_context().new_page()
+                independent.goto(url)
+                independent.get_by_role("link", name="Create an account").click()
+                independent.get_by_label("Username").fill("river")
+                independent.get_by_label("Password", exact=True).fill("Lakeside-Example-420")
+                independent.get_by_label("Password confirmation").fill("Lakeside-Example-420")
+                independent.get_by_role("button", name="Create account").click()
+                independent.get_by_role("link", name="Create workspace").click()
+                independent.get_by_label("Workspace name").fill("River Consulting")
+                independent.get_by_role("button", name="Create workspace").click()
+                expect(independent.get_by_text("No handoffs yet")).to_be_visible()
+                independent.get_by_role("link", name="Create handoff").click()
+                independent.get_by_label("Opportunity name").fill("River warehouse integration")
+                independent.get_by_label("CRM context").fill("Separate pilot pending discovery")
+                independent.get_by_role("button", name="Save draft").click()
+                independent_url = independent.url
+                independent.reload()
+                expect(independent.get_by_text("Separate pilot pending discovery")).to_be_visible()
+                independent.get_by_role("button", name="Submit for internal review").click()
+                expect(independent.get_by_role("heading", name="Submission blocked")).to_be_visible()
+                expect(independent.get_by_role("link", name=re.compile("Complete customer account"))).to_be_visible()
+                command(data, "seed_example")
                 maya, daniel, priya = [open_workspace(browser, name, url) for name in ("maya", "daniel", "priya")]
                 workspace_url = maya.url
                 handoff = accept_cedar_baseline(maya, daniel, priya)
@@ -160,6 +182,19 @@ class DeliveryRecoveryBrowserTests(SimpleTestCase):
                 v2 = daniel.url
                 generate(daniel)
                 second = save_download(daniel, "Download JSON", folder)
+                second_md = save_download(daniel, "Download Markdown", folder)
+                reader.goto(second_md.as_uri())
+                expect(reader.locator("body")).to_contain_text("All 2,000 unique IDs")
+                self.assertEqual(second.name, f"handoff-{doc['handoff_id']}-v2.json")
+                self.assertEqual(second_md.name, second.with_suffix(".md").name)
+                for text in (second.read_text(), second_md.read_text()):
+                    for expected in ("R-17", "AC-17", "Daniel", "Priya", "2,000 unique IDs", "Before user acceptance testing"):
+                        self.assertIn(expected, text)
+                    for private in ("Internal copy of the decision", "calls.example.invalid", "Your invoices will sync"):
+                        self.assertNotIn(private, text)
+                if evidence:
+                    for example in (second_md, second):
+                        shutil.copy2(example, Path(evidence) / example.name)
                 v2_doc = json.loads(second.read_bytes())
                 self.assertEqual(v2_doc["parent_contract_id"], doc["contract_id"])
                 self.assertEqual(v2_doc["requirements"][0]["id"], "R-17")
@@ -181,6 +216,7 @@ class DeliveryRecoveryBrowserTests(SimpleTestCase):
                 expect(kickoff).to_contain_text("Daniel")
                 if evidence:
                     daniel.screenshot(path=str(Path(evidence) / "handoff-history.png"), full_page=True)
+                    (Path(evidence) / "handoff-history.txt").write_text(entries.inner_text() + "\n")
                 kickoff.get_by_role("link", name="Open v1 agreement").click()
                 expect(daniel.get_by_text("v1 · Superseded", exact=True)).to_be_visible()
 
@@ -235,6 +271,7 @@ class DeliveryRecoveryBrowserTests(SimpleTestCase):
                 command(data, "backup_handoff", str(backup))
             restored.mkdir()
             shutil.copyfile(backup, restored / "db.sqlite3")
+            command(restored, "migrate", "--noinput")
             for recovered in (data, restored):
                 with self.subTest(database=recovered.name), server(recovered, port, log) as url:
                     author = open_workspace(browser, "maya", url)
@@ -252,6 +289,17 @@ class DeliveryRecoveryBrowserTests(SimpleTestCase):
                     self.assertEqual(customer.request.get(v1).status, 410)
                     self.assertEqual(customer.request.get(v2).status, 200)
                     self.assertEqual(extra_identity(browser, url).request.get(v2).status, 404)
+            # Reset the populated fixture on the live database after verifying the independent restore.
+            command(data, "seed_example", "--reset")
+            with server(data, port, log) as url:
+                independent.goto(independent_url)
+                expect(independent.get_by_text("Separate pilot pending discovery")).to_be_visible()
+                author = open_workspace(browser, "maya", url)
+                expect(author.get_by_role("link", name="Current baseline · v2")).to_have_count(0)
+                author.get_by_role("link", name="Cedar invoice integration").click()
+                author.get_by_role("button", name="Submit for internal review").click()
+                expect(author.get_by_role("heading", name="Submission blocked")).to_be_visible()
+                expect(extra_identity(browser, url).get_by_role("link", name="Juniper Systems")).to_be_visible()
             browser.close()
             for restricted in ("Your invoices will sync", "Internal copy of the decision", published):
                 self.assertNotIn(restricted, log.read_text())

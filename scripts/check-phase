@@ -6,9 +6,11 @@ case "${1:-}" in
   *) echo 'Usage: ./scripts/check-phase NN' >&2; exit 2 ;;
 esac
 shift
-set -- handoff/tests/test_phase"$phase"*.py
-if [ ! -f "$1" ]; then
+if [ "$phase" = 07 ]; then
+  exec ./scripts/check "$@"
+fi
+if ! ls handoff/tests/test_phase"$phase"*.py >/dev/null 2>&1; then
   echo "No implemented tests for phase $phase." >&2
   exit 2
 fi
-exec "${PYTHON:-.venv/bin/python}" manage.py test handoff.tests --pattern "test_phase$phase*.py" --verbosity 2
+exec "${PYTHON:-.venv/bin/python}" manage.py test handoff.tests --pattern "test_phase$phase*.py" --verbosity 2 "$@"
