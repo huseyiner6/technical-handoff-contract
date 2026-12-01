@@ -72,4 +72,8 @@ class ScopeBrowserTests(StaticLiveServerTestCase):
             page.set_viewport_size({"width": 390, "height": 844})
             page.goto(ready_url)
             self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            page.get_by_role("link", name="Edit R-17").click()
+            evidence = page.get_by_label("Supports this requirement")
+            self.assertTrue(evidence.evaluate("select => select.scrollWidth <= select.clientWidth"))
+            self.assertEqual(evidence.locator("option:checked").count(), 2)
             browser.close()

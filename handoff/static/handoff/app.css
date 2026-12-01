@@ -269,6 +269,11 @@ small, .help { font-size: 13px; color: var(--muted); }
 .btn.primary:hover { background: var(--pine); }
 .tabs { gap: 4px 20px; border-bottom: 1px solid var(--line); margin-block: 0 18px; }
 .tabs a { display: inline-flex; align-items: center; min-height: 40px; font-size: 14px; font-weight: 600; }
+.tabs a[aria-current] {
+  border-bottom: 3px solid currentColor;
+  font-weight: 720;
+  text-decoration: none;
+}
 .form-page, .message-panel { max-width: 720px; }
 .form-page > h1 { margin-bottom: 24px; }
 .field { margin-bottom: 18px; }
@@ -284,6 +289,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, t
 }
 input:disabled { background: var(--paper); color: var(--muted); }
 select, fieldset, .field { min-width: 0; }
+select[multiple] { max-height: 16rem; }
+select[multiple] option { white-space: normal; overflow-wrap: anywhere; padding: 3px 4px; }
 textarea { display: block; resize: vertical; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--forest); width: 18px; height: 18px; }
 .check-label { flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
@@ -393,7 +400,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--forest); width
   .workspace-frame {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto auto auto 1fr;
-    grid-template-areas: "brand session" "rail rail" "location location" "page page";
+    grid-template-areas: "brand session" "location location" "rail rail" "page page";
   }
   .brand-area, .workspace-frame .brand-area { padding-inline: var(--gutter) 6px; min-height: 58px; border: 0; border-bottom: 1px solid var(--line); background: var(--white); }
   .rail { border: 0; border-bottom: 1px solid var(--line); padding: 0 var(--gutter); }
@@ -563,7 +570,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--forest); width
 .agreement-rules p { margin: 8px 0; font-size: 18px; line-height: 1.4; }
 .agreement-rules small { display: block; color: var(--muted); }
 .scope-exclusion p { margin-top: 3px; }
-.signed-agreement .agreement-lead, .delivery-document .agreement-lead { background: var(--pine); border-color: var(--pine); color: var(--white); }
+.signed-agreement .agreement-lead, .delivery-document .agreement-lead {
+  --focus: #d6e9d5;
+  background: var(--pine); border-color: var(--pine); color: var(--white);
+}
 .signed-agreement .agreement-lead :is(.kicker, small, a), .delivery-document .agreement-lead :is(.kicker, small, a) { color: #d6e9d5; }
 .scope-count a { display: inline-block; margin-top: 10px; }
 .agreement-section .kicker + h2 { margin: 5px 0; }
@@ -624,9 +634,18 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--forest); width
   .agreement-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .agreement-layout .agreement-body, .agreement-layout .agreement-aside { grid-column: 1; }
   .agreement-layout .agreement-aside { grid-row: 3; }
-  .signed-agreement > #shared-agreement { grid-row: 1 / 4; }
-  .signed-agreement .agreement-body { grid-row: 3; }
-  .signed-agreement .agreement-aside { grid-row: 2; }
+  /* Keep the receipts close to the commitment, and the links in tab order. */
+  .signed-agreement { row-gap: 0; }
+  .signed-agreement > #shared-agreement { grid-row: 1 / 5; }
+  .signed-agreement .agreement-aside { display: contents; }
+  .signed-agreement .receipt-panel { grid-row: 2; }
+  .signed-agreement .transfer-record { grid-row: 3; }
+  .signed-agreement .agreement-body { grid-row: 4; }
+  .signed-agreement .version-links { grid-row: 5; }
+  .signed-agreement .agreement-aside > .panel, .signed-agreement .agreement-body {
+    grid-column: 1;
+    margin-block-start: 14px;
+  }
   .agreement-lead { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .agreement-rules { padding: 14px 0 0; border-left: 0; border-top: 1px solid #a7b8a6; }
   .agreement-rules p { margin: 4px 0; font-size: 17px; }

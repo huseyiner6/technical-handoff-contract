@@ -93,6 +93,13 @@ class ReviewBrowserTests(StaticLiveServerTestCase):
             priya.reload()
             expect(priya.get_by_text("v2 · Accepted", exact=True)).to_be_visible()
             expect(priya.get_by_text("Acknowledged in full", exact=True)).to_be_visible()
+            # The next Tab after the final document link continues down the phone layout.
+            last_scope_link = priya.locator("#shared-agreement a").last
+            last_scope_link.focus()
+            last_scope_link.press("Tab")
+            history = priya.get_by_role("link", name="Handoff history")
+            expect(history).to_be_focused()
+            self.assertGreater(history.bounding_box()["y"], last_scope_link.bounding_box()["y"])
             maya.goto(workspace)
             maya.get_by_role("link", name="Current baseline · v2").click()
             expect(maya.get_by_text("Approved for delivery", exact=True)).to_be_visible()
