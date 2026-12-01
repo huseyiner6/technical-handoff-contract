@@ -1,0 +1,28 @@
+{% extends "handoff/base.html" %}
+{% block title %}{% if registering %}Create account{% else %}Sign in{% endif %}{% endblock %}
+{% block mainclass %}auth-page{% endblock %}
+{% block content %}
+    <div class="auth-layout">
+        <section class="intro">
+            <div class="document-art" aria-hidden="true">
+                <div class="sheet back"></div>
+                <div class="sheet middle"></div>
+                <div class="sheet front"><span></span><i></i><i></i><b>✓</b></div>
+            </div>
+            <h1>
+                The technical
+                <br>
+                handoff contract<span>.</span>
+            </h1>
+            <p>Bring evidence, delivery scope and both sides’ approvals into one agreement.</p>
+        </section>
+        <section class="auth-card"><h2>{% if registering %}Create an account{% else %}Sign in{% endif %}</h2>
+            <p>{% if registering %}Register a local identity to create or join a workspace.{% else %}Open your workspace with your local account.{% endif %}</p>
+            <form method="post">
+                {% csrf_token %}
+                {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+                {% include "handoff/fields.html" %}
+                <button class="btn primary" type="submit">{% if registering %}Create account{% else %}Sign in{% endif %}<span aria-hidden="true">→</span></button></form>
+            <p class="auth-switch">{% if registering %}Already registered? <a href="{% url 'login' %}">Sign in</a>{% else %}New here? <a href="{% url 'register' %}">Create an account</a>{% endif %}</p></section>
+    </div>
+{% endblock %}

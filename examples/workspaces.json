@@ -1,0 +1,10 @@
+[
+  {"key":"northline-example","name":"Northline","accounts":["Cedar Retail"],"people":[
+    {"username":"demo.maya","name":"Maya","role":"engineer","admin":true},
+    {"username":"demo.daniel","name":"Daniel","role":"lead"},
+    {"username":"demo.priya","name":"Priya","role":"customer","account":"Cedar Retail"}
+  ]},
+  {"key":"isolation-example","name":"Juniper Systems","accounts":["Linden Supply"],"people":[
+    {"username":"demo.robin","name":"Robin","role":"engineer","admin":true}
+  ]}
+]

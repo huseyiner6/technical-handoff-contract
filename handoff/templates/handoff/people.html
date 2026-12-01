@@ -1,0 +1,19 @@
+{% extends "handoff/base.html" %}
+{% block title %}People and accounts · {{ workspace.name }}{% endblock %}
+{% block crumb %}<span aria-hidden="true">/</span> People &amp; accounts{% endblock %}
+{% block content %}
+    <header class="heading-line">
+        <div>
+            <h1>{{ workspace.name }}</h1>
+            <p>Manage the people and customer accounts in this workspace.</p>
+        </div>
+    </header>
+    {% include "handoff/workspace_nav.html" with active="people" %}
+    <section><div class="section-head"><h2>Members <span class="count">{{ members|length }}</span></h2><a class="btn" href="{% url 'member_add' workspace.pk %}">Add member</a></div>
+        <ul class="rows">{% for person in members %}<li><span class="avatar" aria-hidden="true">{{ person.user.get_short_name|default:person.user.username|first|upper }}</span>
+            <div class="row-content"><strong>{{ person.user.get_short_name|default:person.user.username }}</strong><small>{{ person.get_role_display }}{% if person.is_admin %} · Administrator{% endif %}{% if person.account %} · {{ person.account.name }}{% endif %}</small></div>
+            <a aria-label="Edit {{ person.user.username }}"
+               href="{% url 'member_edit' workspace.pk person.pk %}">Edit</a></li>{% endfor %}</ul></section>
+    <section><div class="section-head"><h2>Customer accounts <span class="count">{{ accounts|length }}</span></h2><a class="btn" href="{% url 'account_create' workspace.pk %}">Add account</a></div>
+    {% if accounts %}<ul class="rows">{% for account in accounts %}<li>{{ account.name }}</li>{% endfor %}</ul>{% else %}<p class="empty-small">No customer accounts yet.</p>{% endif %}</section>
+{% endblock %}

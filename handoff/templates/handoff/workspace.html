@@ -1,0 +1,16 @@
+{% extends "handoff/base.html" %}
+{% block title %}{{ workspace.name }} handoffs{% endblock %}
+{% block content %}
+    <header class="heading-line"><div><h1>{{ workspace.name }}</h1><p>{% if member.account %}{{ member.account.name }} · {% endif %}{{ member.get_role_display }}{% if member.is_admin %} · Workspace administrator{% endif %}</p></div></header>
+    {% include "handoff/workspace_nav.html" with active="handoffs" %}
+    <section aria-labelledby="handoffs-title">
+        <div class="section-head">
+            <h2 id="handoffs-title">Handoffs</h2>
+        </div>
+        <div class="empty">
+            <span class="folder-icon" aria-hidden="true"></span>
+            <h3>No handoffs yet</h3>
+            {% if member.is_guest %}<p>Handoffs shared with you will appear here.</p>{% endif %}
+        </div>
+    </section>
+{% endblock %}

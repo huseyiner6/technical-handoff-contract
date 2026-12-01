@@ -1,0 +1,10 @@
+{% extends "handoff/base.html" %}
+{% block title %}Your workspaces{% endblock %}
+{% block content %}
+    <header class="heading-line"><div><h1>Your workspaces</h1><p>Choose the team whose handoffs you want to open.</p></div><a class="btn primary" href="{% url 'workspace_create' %}"><span aria-hidden="true">+</span> Create workspace</a></header>
+    {% if memberships %}
+        <ul class="workspace-grid">
+        {% for entry in memberships %}<li><a class="workspace-card"
+                                             href="{% url 'workspace' entry.workspace_id %}"><div class="tile-icon" aria-hidden="true">{{ entry.workspace.name|first|upper }}</div><div><h2>{{ entry.workspace.name }}</h2><p>{{ entry.get_role_display }}{% if entry.account %} · {{ entry.account.name }}{% endif %}</p></div><span class="arrow" aria-hidden="true">↗</span></a></li>{% endfor %}</ul>
+{% else %}<section class="empty"><span class="folder-icon" aria-hidden="true"></span><h2>No workspaces yet</h2><p>Create a workspace for your team, or ask a workspace administrator to add your username.</p></section>{% endif %}
+{% endblock %}

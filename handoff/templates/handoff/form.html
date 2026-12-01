@@ -1,0 +1,10 @@
+{% extends "handoff/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block crumb %}<span aria-hidden="true">/</span> {{ title }}{% endblock %}
+{% block content %}<div class="form-page"><h1>{{ title }}</h1>
+    <form class="panel" method="post">
+        {% csrf_token %}
+        {% include "handoff/fields.html" %}
+        <div class="actions">
+            <button class="btn primary" type="submit">{{ action }}</button>
+            {% if back == "people" %}<a href="{% url 'people' workspace.pk %}">Cancel</a>{% else %}<a href="{% url 'home' %}">Cancel</a>{% endif %}</div></form></div>{% endblock %}

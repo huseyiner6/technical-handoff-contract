@@ -1,0 +1,4 @@
+<nav aria-label="Workspace navigation" class="tabs"><a href="{% url 'workspace' workspace.pk %}"
+                                                       {% if active == 'handoffs' %}aria-current="page"{% endif %}>Handoffs</a>
+{% if member.is_admin %}<a href="{% url 'people' workspace.pk %}"
+                           {% if active == 'people' %}aria-current="page"{% endif %}>People &amp; accounts</a>{% endif %}</nav>
