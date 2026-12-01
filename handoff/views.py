@@ -8,7 +8,10 @@ from django.views.decorators.http import require_http_methods
 from .access import memberships_for, workspace_member
 from .deal_views import workspace_list
 from .forms import AccountForm, LocalUserForm, MembershipForm, WorkspaceForm
-from .models import Membership
+from .models import ContractVersion, Membership, ReviewDecision
+from .reviews import retire
+from django.db.models import Q
+from django.utils import timezone
 
 
 @require_http_methods(["GET", "POST"])
@@ -68,7 +71,13 @@ def member_form(request, workspace_id, member_id=None):
     form = MembershipForm(request.POST if request.method == "POST" else None,
                           workspace=workspace, member=target)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        previous = (target.role, target.account_id) if target else None
+        updated = form.save()
+        if previous and previous != (updated.role, updated.account_id):
+            updated.review_invitations.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
+            assigned = ContractVersion.objects.filter(handoff__workspace=workspace, state__in=ContractVersion.ACTIVE)
+            for version in assigned.filter(Q(lead=updated) | Q(customer=updated)):
+                retire(version, actor, ReviewDecision.Action.WITHDRAW, "The assigned reviewer's membership changed.")
         messages.success(request, "Member settings saved.")
         return redirect("people", workspace_id=workspace.pk)
     return render(request, "handoff/form.html", {"member": actor, "workspace": workspace,

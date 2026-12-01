@@ -6,10 +6,12 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from .access import can_assign_team, can_edit_draft, draft_for, visible_drafts, workspace_member
+from .access import can_assign_team, can_edit_draft, draft_for, has_editor_role, visible_drafts, workspace_member
 from .deal_forms import EvidenceForm, HandoffForm
 from .drafts import StaleDraft, advance_draft, record_event
 from .models import Handoff, Membership, Source
+from .review_views import reassign_form
+from .reviews import is_author, live_invitations
 
 
 def workspace_list(request, member):
@@ -20,6 +22,7 @@ def workspace_list(request, member):
     return render(request, "handoff/workspace.html", {
         "workspace": member.workspace, "member": member, "drafts": drafts, "query": query,
         "can_create": member.role == Membership.Role.ENGINEER,
+        "invitations": live_invitations(member).select_related("version").defer("version__internal") if member.is_guest else [],
     })
 
 
@@ -34,7 +37,10 @@ def handoff_form(request, workspace_id, handoff_id=None):
         handoff = Handoff(workspace=member.workspace)
     else:
         member, handoff = draft_for(request.user, workspace_id, handoff_id)
-        if not (can_edit_draft(member, handoff) or can_assign_team(member, handoff)):
+        active = handoff.active_candidate
+        if active:
+            return reassign_form(request, member, handoff, active)
+        if not handoff.draft_open or not (can_edit_draft(member, handoff) or can_assign_team(member, handoff)):
             raise PermissionDenied
     creating = handoff.pk is None
     form = HandoffForm(request.POST if request.method == "POST" else None, instance=handoff, member=member)
@@ -66,7 +72,8 @@ def handoff_detail(request, workspace_id, handoff_id):
     member, handoff = draft_for(request.user, workspace_id, handoff_id)
     return render(request, "handoff/detail.html", {
         "member": member, "workspace": member.workspace, "handoff": handoff, "can_edit": can_edit_draft(member, handoff),
-        "can_assign": can_assign_team(member, handoff),
+        "can_assign": can_assign_team(member, handoff) and (handoff.draft_open or handoff.active_candidate),
+        "can_submit": is_author(member, handoff) and handoff.draft_open,
         "sources": handoff.sources.prefetch_related("revisions").order_by("pk"), "missing": handoff.missing_details(),
     })
 
@@ -75,7 +82,10 @@ def handoff_detail(request, workspace_id, handoff_id):
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
 def evidence_form(request, workspace_id, handoff_id, source_id=None):
-    member, handoff = draft_for(request.user, workspace_id, handoff_id, write=True)
+    member, handoff = draft_for(request.user, workspace_id, handoff_id)
+    # An additional capture can arrive while the team reviews earlier, pinned evidence.
+    if not (can_edit_draft(member, handoff) or (source_id and has_editor_role(member) and handoff.active_candidate)):
+        raise PermissionDenied
     source = get_object_or_404(handoff.sources, pk=source_id) if source_id is not None else None
     form = EvidenceForm(request.POST if request.method == "POST" else None, member=member, handoff=handoff, source=source)
     status = 200
@@ -112,5 +122,6 @@ def evidence_detail(request, workspace_id, handoff_id, source_id, revision_id):
     revision = get_object_or_404(source.revisions.select_related("author"), pk=revision_id)
     return render(request, "handoff/evidence.html", {
         "member": member, "workspace": member.workspace, "handoff": handoff, "source": source, "revision": revision,
-        "revisions": source.revisions.all(), "can_edit": can_edit_draft(member, handoff),
+        "revisions": source.revisions.all(),
+        "can_edit": can_edit_draft(member, handoff) or (has_editor_role(member) and handoff.active_candidate),
     })

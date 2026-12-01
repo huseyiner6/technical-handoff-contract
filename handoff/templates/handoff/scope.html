@@ -2,10 +2,12 @@
 {% block title %}Scope matrix · {{ handoff }}{% endblock %}
 {% block crumb %}<span aria-hidden="true">/</span><a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">{{ handoff }}</a><span aria-hidden="true">/</span>Scope{% endblock %}
 {% block content %}
-<header class="heading-line"><div><small>{{ handoff }} · Draft revision {{ handoff.revision }}</small><h1>Scope matrix</h1></div>
+<header class="heading-line"><div><small>{{ handoff }} · {% if handoff.draft_open %}Draft revision {{ handoff.revision }}{% else %}Working record · {{ handoff.next_action }}{% endif %}</small><h1>Scope matrix</h1></div>
 <a class="btn primary" href="{% url 'readiness' workspace.pk handoff.pk %}#readiness">Check readiness</a></header>
 {% if checked %}<section class="panel readiness" id="readiness" aria-labelledby="readiness-title" tabindex="-1">
-{% if blockers %}<h2 id="readiness-title">{{ blockers|length }} review blocker{{ blockers|pluralize }}</h2>{% include "handoff/blockers.html" with items=blockers %}
+{% include "handoff/submit_controls.html" %}
+{% if not handoff.draft_open %}<h2 id="readiness-title">Working record</h2><p>{{ handoff.next_action }}</p>
+{% elif blockers %}<h2 id="readiness-title">{{ blockers|length }} review blocker{{ blockers|pluralize }}</h2>{% include "handoff/blockers.html" with items=blockers %}
 {% else %}<h2 id="readiness-title">Ready for review</h2><p>All submission checks passed for draft revision {{ handoff.revision }}.</p>{% endif %}</section>{% endif %}
 <section class="panel">
 <div class="section-head compact"><h2>Customer outcome</h2>{% if can_edit %}<a href="{% url 'scope_plan' workspace.pk handoff.pk %}">Edit outcome and go-live</a>{% endif %}</div>

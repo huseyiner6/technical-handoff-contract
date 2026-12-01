@@ -3,10 +3,12 @@
 {% block crumb %}<span aria-hidden="true">/</span>H-{{ handoff.pk }}{% endblock %}
 {% block content %}
 <header class="heading-line"><div><small>{{ handoff.account|default:"Account pending" }} · H-{{ handoff.pk }}</small>
-    <h1>{{ handoff }}</h1><p>Draft · revision {{ handoff.revision }} · No accepted version</p></div>
-    {% if can_edit or can_assign %}<a class="btn" href="{% url 'handoff_edit' workspace.pk handoff.pk %}">Edit deal details</a>{% endif %}
+    <h1>{{ handoff }}</h1><p>{% with active=handoff.active_candidate %}{% if active %}v{{ active.number }} · {{ active.get_state_display }}{% elif handoff.draft_open %}Draft · revision {{ handoff.revision }}{% endif %}{% endwith %}{% if handoff.current_version_id %}<a href="{% url 'version_detail' workspace.pk handoff.pk handoff.current_version_id %}">Current baseline · v{{ handoff.current_version.number }}</a>{% else %} · No accepted version{% endif %}</p></div>
+    {% if can_edit or can_assign %}<a class="btn" href="{% url 'handoff_edit' workspace.pk handoff.pk %}">{% if handoff.active_candidate %}Reassign reviewers{% else %}Edit deal details{% endif %}</a>{% endif %}
 </header>
 <nav class="tabs" aria-label="Draft sections"><a href="{% url 'scope_matrix' workspace.pk handoff.pk %}">Scope matrix</a><a href="{% url 'readiness' workspace.pk handoff.pk %}">Check readiness</a></nav>
+{% include "handoff/submit_controls.html" %}
+{% if handoff.versions.all %}<section class="panel"><h2>Versions</h2><ul>{% for version in handoff.versions.all %}<li><a href="{% url 'version_detail' workspace.pk handoff.pk version.pk %}">v{{ version.number }} · {{ version.get_state_display }}</a></li>{% endfor %}</ul></section>{% endif %}
 {% if missing %}
 <section class="notice" aria-labelledby="missing-label"><h3 id="missing-label">Missing deal details</h3>
     <ul>{% for field, label in missing %}<li>{% if can_assign %}<a href="{% url 'handoff_edit' workspace.pk handoff.pk %}#id_{{ field }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</li>{% endfor %}</ul>

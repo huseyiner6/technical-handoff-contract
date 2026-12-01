@@ -1,0 +1,47 @@
+{% extends "handoff/base.html" %}
+{% block title %}{{ shared.opportunity }} · {% if number %}v{{ number }}{% else %}Customer preview{% endif %}{% endblock %}
+{% block crumb %}<span aria-hidden="true">/</span>{% if member.is_guest %}Shared agreement{% else %}<a href="{% url 'handoff_detail' workspace.pk handoff_id %}">H-{{ handoff_id }}</a>{% endif %}{% endblock %}
+{% block content %}
+<header class="heading-line"><div><small>{{ shared.account|default:"Account pending" }} · H-{{ handoff_id }}{% if version_id %} · Candidate C-{{ version_id }}{% endif %}</small>
+<h1>{{ shared.opportunity }}</h1><p>{% if preview %}Customer preview · {% endif %}{% if number %}v{{ number }} · {{ state }}{% else %}Draft revision {{ draft_revision }}{% endif %}</p></div>
+{% if private %}<a class="btn" href="{% url 'version_preview' workspace.pk handoff_id version_id %}">Preview customer view</a>{% endif %}
+{% if preview %}{% if number %}<a class="btn" href="{% url 'version_detail' workspace.pk handoff_id version_id %}">Return to version</a>{% else %}<a class="btn" href="{% url 'handoff_detail' workspace.pk handoff_id %}">Return to draft</a>{% endif %}{% endif %}</header>
+{% if can_approve or can_ack %}<p class="notice">Review the scope and acceptance conditions below. <a href="#decision">Record your decision</a></p>{% endif %}
+{% include "handoff/shared_agreement.html" %}
+{% if private %}<section class="panel"><h2>Internal record</h2><dl class="fact-grid">
+{% if private.crm_reference %}<div><dt>CRM reference</dt><dd>{{ private.crm_reference }}</dd></div>{% endif %}
+{% if private.crm_context %}<div><dt>CRM context</dt><dd>{{ private.crm_context }}</dd></div>{% endif %}
+{% if private.customer_contact %}<div><dt>Customer contact</dt><dd>{{ private.customer_contact }}</dd></div>{% endif %}
+{% if private.signature_date %}<div><dt>Signature date</dt><dd>{{ private.signature_date }}</dd></div>{% endif %}</dl>
+<h3>Frozen source revisions</h3>{% for s in private.sources %}<details class="scope-entry"><summary>{{ s.id }} · {{ s.title }} · revision {{ s.number }}</summary>
+<p>{{ s.type }} · {{ s.version }} · {{ s.locator }}</p><p>{{ s.origin }} · {{ s.author }} · {{ s.captured_at }}</p>
+<p>{{ s.kind }}</p><blockquote>{{ s.private_excerpt }}</blockquote>{% if s.published_excerpt %}<p>Published excerpt · {{ s.published_excerpt }}</p>{% endif %}
+{% if s.url %}<p><a href="{{ s.url }}">{{ s.url }}</a></p>{% endif %}
+{% if s.criterion %}<p>{{ s.criterion }} · {{ s.result }}</p><p>Expected · {{ s.expected }}</p><p>Observed · {{ s.observed }}</p>{% endif %}</details>{% endfor %}
+{% for issue in private.conflicts %}<section class="scope-entry"><h3>{{ issue.id }} · {{ issue.requirement }} conflict</h3>
+<p>{{ issue.claim }}</p><p>{{ issue.first }} · {{ issue.second }}{% if issue.material %} · Material{% endif %}{% if issue.commercial %} · Commercial{% endif %}</p>
+{% if issue.resolution %}<p>{{ issue.resolution }}</p><p>{{ issue.parties }} · {{ issue.date }} · {{ issue.basis }} · {{ issue.recorded_by }}</p>{% endif %}</section>{% endfor %}</section>{% endif %}
+{% if decisions %}<section class="panel"><h2>Decision receipts</h2>{% for d in decisions %}<p><strong>{{ d.get_action_display }}</strong> · {{ d.actor_name }} · {{ d.occurred_at|date:"Y-m-d H:i:s T" }} · v{{ number }} · C-{{ version_id }}</p>
+{% if d.item_id or d.reason %}<p>{{ d.item_id }} · {{ d.reason }}</p>{% endif %}{% endfor %}</section>{% endif %}
+{% if reason_error %}<p class="notice" role="alert">{{ reason_error }}</p>{% endif %}
+{% if can_approve or can_ack %}<section class="panel" id="decision"><h2>Your decision</h2>
+<form method="post">{% csrf_token %}{% if can_ack %}<p>I acknowledge the complete delivery agreement for v{{ number }}, including its exclusions, obligations and acceptance conditions.</p>
+<button class="btn primary" name="action" value="acknowledge">Acknowledge v{{ number }} in full</button>{% else %}<button class="btn primary" name="action" value="approve">Approve v{{ number }} for customer review</button>{% endif %}</form>
+<details class="scope-entry" {% if reason_error %}open{% endif %}><summary>Request an item change</summary>
+<form method="post" class="review-form">{% csrf_token %}<label for="change-item">Affected item</label><select id="change-item" name="item_id" required>
+<option value="">Choose an item</option>{% for id, label in items %}<option value="{{ id }}">{{ id }} · {{ label }}</option>{% endfor %}</select>
+<label for="change-reason">Reason for the change</label><textarea id="change-reason" name="reason" required rows="2"></textarea>
+<button class="btn" name="action" value="changes">Request changes to v{{ number }}</button></form></details></section>{% endif %}
+{% if recipients %}<section class="panel"><h2>Customer invitations</h2>{% for target, invite in recipients %}<div class="scope-entry">
+<h3>{{ target.display_name }} · {{ target.get_role_display }}</h3>{% if invite and invite.expires_at > now %}
+<p>Expires {{ invite.expires_at|date:"Y-m-d H:i T" }} · <a href="{% url 'invited_version' workspace.pk handoff_id version_id invite.token %}">Local invitation link for {{ target.display_name }}</a></p>
+{% elif invite %}<p>Invitation expired.</p>{% else %}<p>Access revoked.</p>{% endif %}
+<form method="post" action="{% url 'manage_invitation' workspace.pk handoff_id version_id target.pk %}">{% csrf_token %}
+<button class="btn" name="action" value="issue">Issue new invitation</button>
+{% if invite and invite.expires_at > now %}<button class="btn" name="action" value="revoke">Revoke invitation</button>{% endif %}</form></div>{% endfor %}</section>{% endif %}
+{% if can_withdraw %}<section class="panel"><details><summary>Withdraw or reassign review</summary><p>Withdrawal reopens the draft. The next candidate requires both decisions.</p>
+<p><a href="{% url 'handoff_edit' workspace.pk handoff_id %}">Reassign reviewers</a></p>
+<form method="post" class="review-form">{% csrf_token %}<label for="withdraw-reason">Reason for withdrawal</label>
+<textarea id="withdraw-reason" name="reason" rows="2" required></textarea>
+<button class="btn" name="action" value="withdraw">Withdraw v{{ number }}</button></form></details></section>{% endif %}
+{% endblock %}

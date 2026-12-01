@@ -1,0 +1,3 @@
+{% if can_submit %}<div class="section-head"><a href="{% url 'draft_preview' workspace.pk handoff.pk %}">Preview customer view</a>
+<form method="post" action="{% url 'submit_candidate' workspace.pk handoff.pk %}">{% csrf_token %}
+<input type="hidden" name="expected_revision" value="{{ handoff.revision }}"><button class="btn primary" type="submit">Submit for internal review</button></form></div>{% endif %}

@@ -44,6 +44,10 @@ def draft_for(actor, workspace_id, handoff_id, *, write=False):
 
 def can_edit_draft(member, handoff):
     # Call after assignment has been checked with draft_for or visible_drafts.
+    return has_editor_role(member) and handoff.draft_open
+
+
+def has_editor_role(member):
     return member.role in (Membership.Role.ENGINEER, Membership.Role.AE, Membership.Role.PM)
 
 

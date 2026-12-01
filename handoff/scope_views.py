@@ -11,6 +11,7 @@ from .access import can_edit_draft, draft_for
 from .drafts import StaleDraft, advance_draft, record_event
 from .models import Conflict, Criterion, Handoff, PocDisposition, Requirement, ScopeNote, Source
 from .readiness import validate_draft
+from .reviews import is_author
 from .scope_forms import ConflictForm, CriterionForm, NoteForm, PlanForm, PocForm, RequirementForm, draft_revisions
 
 
@@ -40,7 +41,7 @@ def scope_matrix(request, workspace_id, handoff_id, check=False):
     return render(request, "handoff/scope.html", {
         "member": member, "workspace": member.workspace, "handoff": handoff, "can_edit": can_edit_draft(member, handoff),
         "requirements": requirements, "pocs": pocs, "blockers": blockers, "checked": check,
-        "only_unresolved": only_unresolved,
+        "only_unresolved": only_unresolved, "can_submit": is_author(member, handoff) and handoff.draft_open,
     })
 
 

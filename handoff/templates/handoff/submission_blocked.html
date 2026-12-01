@@ -1,0 +1,4 @@
+{% extends "handoff/base.html" %}
+{% block title %}Submission blocked{% endblock %}
+{% block content %}<h1>Submission blocked</h1><p>Resolve these items before submitting {{ handoff }}.</p>
+{% include "handoff/blockers.html" with items=blockers %}<a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">Return to handoff</a>{% endblock %}

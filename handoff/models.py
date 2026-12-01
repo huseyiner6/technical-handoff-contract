@@ -86,6 +86,7 @@ class Handoff(models.Model):
     go_live = models.TextField(blank=True)
     go_live_criteria = models.ManyToManyField("Criterion", blank=True, related_name="+")
     go_live_dependencies = models.ManyToManyField("ScopeNote", blank=True, related_name="+")
+    current_version = models.ForeignKey("ContractVersion", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     revision = models.PositiveIntegerField(default=1)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -115,7 +116,24 @@ class Handoff(models.Model):
         return needed
 
     @property
+    def active_candidate(self):
+        return self.versions.filter(state__in=ContractVersion.ACTIVE).first()
+
+    @property
+    def draft_open(self):
+        return not self.current_version_id and not self.active_candidate
+
+    @property
     def next_action(self):
+        candidate = self.active_candidate
+        if candidate:
+            reviewer = candidate.lead if candidate.state == ContractVersion.State.INTERNAL else candidate.customer
+            return f"Awaiting {reviewer.display_name} · {candidate.get_state_display()}"
+        if self.current_version_id:
+            return f"View accepted v{self.current_version.number}"
+        latest = self.versions.first()
+        if latest and latest.state == ContractVersion.State.CHANGES:
+            return f"Address changes requested on {latest.reference}"
         if self.missing_details():
             return "Complete deal details"
         if not self.sources.exists():
@@ -311,3 +329,75 @@ class PocDisposition(models.Model):
     @property
     def item_id(self):
         return f"POC-{self.revision_id}"
+
+
+class ContractVersion(models.Model):
+    class State(models.TextChoices):
+        INTERNAL = "internal", "Internal review"
+        CUSTOMER = "customer", "Customer review"
+        ACCEPTED = "accepted", "Accepted"
+        CHANGES = "changes", "Changes requested"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+        SUPERSEDED = "superseded", "Superseded"
+
+    ACTIVE = (State.INTERNAL, State.CUSTOMER)
+    handoff = models.ForeignKey(Handoff, on_delete=models.CASCADE, related_name="versions")
+    number = models.PositiveIntegerField()
+    draft_revision = models.PositiveIntegerField()
+    parent = models.ForeignKey("self", null=True, on_delete=models.SET_NULL, related_name="successors")
+    state = models.CharField(max_length=16, choices=State, default=State.INTERNAL)
+    internal = models.JSONField()
+    shared = models.JSONField()
+    lead = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name="internal_reviews")
+    customer = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name="customer_reviews")
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ["-number"]
+        constraints = [
+            models.UniqueConstraint(fields=["handoff", "number"], name="unique_handoff_version"),
+            models.UniqueConstraint(fields=["handoff"], condition=models.Q(state__in=["internal", "customer"]), name="one_active_review"),
+            models.UniqueConstraint(fields=["handoff"], condition=models.Q(state="accepted"), name="one_accepted_version"),
+            models.CheckConstraint(condition=~models.Q(lead=models.F("customer")), name="distinct_named_reviewers"),
+        ]
+
+    @property
+    def reference(self):
+        return f"v{self.number}"
+
+
+class ReviewDecision(models.Model):
+    class Action(models.TextChoices):
+        APPROVE = "approve", "Approved for delivery"
+        ACKNOWLEDGE = "acknowledge", "Acknowledged in full"
+        CHANGES = "changes", "Requested changes"
+        WITHDRAW = "withdraw", "Withdrew from review"
+
+    version = models.ForeignKey(ContractVersion, on_delete=models.CASCADE, related_name="decisions")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    actor_name = models.CharField(max_length=310)
+    action = models.CharField(max_length=16, choices=Action)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+    item_id = models.CharField(max_length=100, blank=True)
+    reason = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["occurred_at", "pk"]
+        constraints = [models.UniqueConstraint(fields=["version", "action"], name="one_version_action")]
+
+
+class ReviewInvitation(models.Model):
+    version = models.ForeignKey(ContractVersion, on_delete=models.CASCADE, related_name="invitations")
+    member = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name="review_invitations")
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    issued_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ["-issued_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["version", "member"], condition=models.Q(revoked_at__isnull=True),
+                                    name="one_current_invitation")
+        ]

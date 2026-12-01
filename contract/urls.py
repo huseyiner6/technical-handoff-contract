@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
-from handoff import deal_views, scope_views, views
+from handoff import deal_views, review_views, scope_views, views
 from handoff.forms import LocalAuthenticationForm
 
 urlpatterns = [
@@ -29,6 +29,17 @@ urlpatterns += [
     path(source + "<int:revision_id>/", deal_views.evidence_detail, name="evidence_detail"),
 ]
 
+
+version = draft + "versions/<int:version_id>/"
+urlpatterns += [
+    path("w/<int:workspace_id>/reviews/", review_views.review_queue, name="review_queue"),
+    path(draft + "submit/", review_views.submit_candidate, name="submit_candidate"),
+    path(draft + "customer-preview/", review_views.draft_preview, name="draft_preview"),
+    path(version, review_views.version_detail, name="version_detail"),
+    path(version + "customer-preview/", review_views.version_detail, {"preview": True}, name="version_preview"),
+    path(version + "invitations/<uuid:token>/", review_views.version_detail, name="invited_version"),
+    path(version + "recipients/<int:member_id>/", review_views.manage_invitation, name="manage_invitation"),
+]
 
 scope = draft + "scope/"
 urlpatterns += [

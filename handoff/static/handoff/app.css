@@ -696,3 +696,8 @@ input[type="checkbox"] {
 .readiness { margin-bottom: 18px; border-left: 4px solid var(--forest); }
 .form-context { margin-bottom: 14px; }
 .panel > p + h3 { margin-top: 20px; }
+.review-form { display: grid; gap: 8px; max-width: 42rem; padding-top: 12px; }
+.review-form select, .review-form textarea { min-width: 0; width: 100%; }
+.review-form button { justify-self: start; }
+#shared-agreement > .panel, #shared-agreement + .panel, .panel + .panel { margin-top: 18px; }
+#shared-agreement blockquote { border-left: 3px solid var(--line); margin: 5px 0; padding-left: 12px; }

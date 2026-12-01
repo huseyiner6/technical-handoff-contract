@@ -186,8 +186,8 @@ class PocForm(ScopeForm):
         fields = ["criterion", "exclusion", "limitation"]
         labels = {"criterion": "Mapped acceptance criterion", "exclusion": "Reason for exclusion",
                   "limitation": "Observed limitation and delivery disposition"}
-        help_texts = {"exclusion": "Map the POC to one criterion or explain its exclusion.",
-                      "limitation": "For a partial or failed POC, explain the narrower promise or why the limitation excludes it."}
+        help_texts = {"exclusion": "Customer-visible. Map the POC to one criterion or explain its exclusion.",
+                      "limitation": "Customer-visible. For a partial or failed POC, explain the narrower promise or why the limitation excludes it."}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

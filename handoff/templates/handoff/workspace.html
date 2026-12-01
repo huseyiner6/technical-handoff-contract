@@ -22,11 +22,13 @@
             <div><small>{{ handoff.account|default:"Account pending" }} · H-{{ handoff.pk }}</small>
             <h3><a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">{{ handoff }}</a></h3></div>
             <div><small>Owner</small><p>{{ handoff.owner.display_name|default:"Unassigned" }}</p></div>
-            <div><small>Working version</small><p>Draft · revision {{ handoff.revision }}</p><small>No accepted version</small></div>
+            <div><small>Working version</small>{% with active=handoff.active_candidate %}{% if active %}<p><a href="{% url 'version_detail' workspace.pk handoff.pk active.pk %}">v{{ active.number }} · {{ active.get_state_display }}</a></p>{% elif handoff.draft_open %}<p>Draft · revision {{ handoff.revision }}</p>{% endif %}{% endwith %}
+            {% if handoff.current_version_id %}<a href="{% url 'version_detail' workspace.pk handoff.pk handoff.current_version_id %}">Current baseline · v{{ handoff.current_version.number }}</a>{% else %}<small>No accepted version</small>{% endif %}</div>
             <div><small>Next action</small><p>{{ handoff.next_action }}</p></div>
         </article>
         {% endfor %}
     </div>
+    {% elif invitations %}{% include "handoff/invitation_list.html" %}
     {% else %}
     <div class="empty"><span class="folder-icon" aria-hidden="true"></span>
         <h3>{% if query %}No matching handoffs{% else %}No handoffs yet{% endif %}</h3>
