@@ -1,8 +1,26 @@
 # Technical Handoff Contract
 
-Technical Handoff Contract is a local workspace for agreeing what a customer will receive before implementation starts. Sign in with a separate identity for each participant. Workspace administrators manage internal team roles and customer accounts.
+A solutions engineer turns a sales promise into an agreement the implementation lead and customer can both approve. Each commitment has a source, an owner and a test for acceptance.
 
-[Local setup](#run-locally) · [Cedar walkthrough](#walk-through-the-cedar-agreement) · [Delivery and kickoff](#delivery-and-kickoff) · [Tests](#tests)
+![Cedar Retail’s accepted v1 shows the 500-invoice nightly limit, the 02:00 UTC pass condition and decision receipts for Daniel and Priya.](docs/media/handoff-overview.png)
+
+In the fictional Cedar Retail handoff, sales promised near-real-time sync. The proof of concept demonstrated a nightly export. Daniel, the implementation lead, and Priya, Cedar’s technical owner, accepted a nightly export of up to 500 invoices in v1. Their agreement excludes near-real-time sync.
+
+[Walk through the example](#walk-through-the-cedar-agreement) · [Open the exported agreement](examples/cedar-delivery/handoff-1-v1.md) · [Run locally](#run-locally) · [Tests](#tests)
+
+## From sales evidence to approved scope
+
+![The unresolved invoice delivery requirement links a discovery call promising near-real-time sync to a statement of work specifying a nightly export.](docs/media/scope-conflict.png)
+
+Maya, the solutions engineer, traces the disagreement to the call at 18:42 and the statement of work at clause 4.1. The team records the clarification and writes a test that Daniel can run. All 500 invoice IDs must arrive exactly once by 02:00 UTC, with matching totals.
+
+## What happens when scope changes
+
+![Priya’s comparison labels the v1 nightly limit of 500 invoices and the proposed v2 limit of 2,000 for R-17.](docs/media/amendment-diff.png)
+
+Cedar later asks for 2,000 invoices a night. Both reviewers can compare the proposed change with v1. The original agreement applies until they accept v2, and the kickoff record still opens the version used that day.
+
+The app runs locally with Django and SQLite. The browser tests exercise separate user identities, version history, Markdown and JSON exports, and verification of the saved delivery file. [Inspect the JSON export](examples/cedar-delivery/handoff-1-v1.json) · [Delivery and kickoff](#delivery-and-kickoff)
 
 ## Run locally
 
@@ -59,6 +77,16 @@ Install the test browser once. On Linux hosts that need Chromium system librarie
 Both commands run the complete release suite, including Chromium and the migration check. To run one development phase, use `./scripts/check-phase NN` with 01 through 06. Tests use temporary databases. A failed check, missing browser, skip or empty suite returns a nonzero exit code.
 
 The suite creates a deal from an empty installation, seeds Cedar alongside it, completes v1 and v2, opens both exported formats, verifies receipts, restarts the application, and checks a backup in a separate database. It exercises keyboard navigation from a failed submission through kickoff and the successor agreement. For each version, the test tabs to the labeled file input and checks visible focus. Playwright selects the downloaded JSON there, and the test submits the receipt form by keyboard.
+
+### Reproduce the README screenshots
+
+After installing the requirements and Chromium above, run this command from the repository root. Choose a different output directory to inspect a fresh set beside the published images.
+
+```sh
+.venv/bin/python scripts/capture-readme --output-dir docs/media
+```
+
+The command starts a temporary SQLite database with the fictional Cedar example and signs Maya, Daniel and Priya into separate Chromium sessions. It captures Maya's unresolved scope review, Daniel's accepted v1 and Priya's pending v2 comparison after the v1 kickoff. Receipt timestamps reflect the capture time.
 
 ## Walk through the Cedar agreement
 

@@ -1,0 +1,152 @@
+"""Capture the README's three Cedar states in isolated, form-authenticated sessions."""
+import argparse
+import json
+import math
+import os
+import re
+import shutil
+import socket
+import sys
+import tempfile
+from pathlib import Path
+
+import django
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def capture(page, directory, name, top, bottom):
+    """Frame adjacent live elements with a small margin of the native page."""
+    page.evaluate("document.fonts.ready")
+    loaded = page.evaluate("""() => Array.from(document.fonts)
+        .filter(face => face.status === 'loaded')
+        .map(face => face.family.replaceAll('"', ''))""")
+    if not {"DM Sans", "Instrument Serif"}.issubset(loaded):
+        raise RuntimeError(f"Missing bundled font; loaded families: {loaded}")
+    top.evaluate("el => window.scrollBy(0, el.getBoundingClientRect().top - 14)")
+    start, end = top.bounding_box(), bottom.bounding_box()
+    # Horizontal bounds come from the lower element except for the hero,
+    # whose receipts occupy only the right column of the wider agreement.
+    left = math.floor(min(start["x"], end["x"])) - 14
+    right = math.ceil(end["x"] + end["width"]) + 14
+    y = max(0, math.floor(start["y"]) - 14)
+    height = math.ceil(end["y"] + end["height"]) + 8 - y
+    clip = dict(x=left, y=y, width=right - left, height=height)
+    if min(left, y) < 0 or right > page.viewport_size["width"] or y + height > page.viewport_size["height"]:
+        raise RuntimeError(f"{name} exceeds its viewport: {clip}")
+    page.screenshot(path=directory / name, clip=clip, animations="disabled")
+    print(f"{name}: viewport {page.viewport_size}, CSS clip {clip}, scale 1.5", flush=True)
+
+
+def collect(browser, url, work):
+    from handoff.tests.cedar_workflow import accept_cedar_baseline, open_workspace, propose_cedar_amendment
+    from handoff.tests.test_phase06_browser import confirm, generate, save_download
+
+    options = dict(device_scale_factor=1.5, locale="en-US", timezone_id="UTC",
+                   reduced_motion="reduce", color_scheme="light")
+    maya, daniel, priya = [
+        open_workspace(browser, name, url, viewport={"width": width, "height": 1000}, **options)
+        for name, width in (("maya", 1230), ("daniel", 1440), ("priya", 1440))
+    ]
+    workspace = maya.url
+    maya.get_by_role("link", name="Cedar invoice integration").click()
+    maya.get_by_role("link", name="Scope matrix").click()
+    expect(maya.locator(".session")).to_contain_text("Maya")
+    expect(maya.locator(".heading-line")).to_contain_text("Cedar Retail")
+    expect(maya.locator(".heading-line")).to_contain_text("Draft revision")
+    case = maya.locator(".conflict-case")
+    expect(case.get_by_role("link", name=re.compile("Resolve"))).to_be_visible()
+    expect(case.locator("h2")).to_contain_text("R-17")
+    sources = case.locator(".pinned-statement")
+    expect(sources).to_have_count(2)
+    for source, label, locator, quote in (
+        (sources.first, "rev 1", "18:42", "near-real time"),
+        (sources.last, "rev 2", "clause 4.1", "nightly export"),
+    ):
+        expect(source.locator(".kicker")).to_contain_text(label)
+        expect(source.locator(".source-meta")).to_contain_text(locator)
+        expect(source.locator("blockquote")).to_contain_text(quote)
+    capture(maya, work, "scope-conflict.png", case.locator(".conflict-band"), case.locator(".source-pair"))
+
+    maya.goto(workspace)
+    accept_cedar_baseline(maya, daniel, priya)
+    daniel.goto(workspace)
+    daniel.get_by_role("link", name="Current baseline · v1").click()
+    heading = daniel.locator(".agreement-heading")
+    expect(daniel.locator(".session")).to_contain_text("Daniel")
+    expect(heading).to_contain_text("Cedar Retail")
+    expect(heading).to_contain_text("v1 · Accepted")
+    expect(heading).to_contain_text("Current delivery agreement")
+    expect(daniel.locator("#R-17")).to_contain_text("nightly export of up to 500 invoices")
+    expect(daniel.locator("#R-17")).to_contain_text("Near-real-time invoice sync is excluded")
+    expect(daniel.locator("#AC-17")).to_contain_text("All 500 unique IDs appear exactly once by 02:00 UTC")
+    receipts = daniel.locator(".receipt-panel")
+    expect(receipts).to_contain_text("Daniel · Approved for delivery")
+    expect(receipts).to_contain_text("Priya · Acknowledged in full")
+    capture(daniel, work, "handoff-overview.png", heading, receipts)
+
+    daniel.get_by_role("link", name="Delivery package").click()
+    generate(daniel)
+    md = save_download(daniel, "Download Markdown", work)
+    saved = save_download(daniel, "Download JSON", work)
+    if "All 500 unique IDs" not in md.read_text() or json.loads(saved.read_bytes())["version"] != 1:
+        raise RuntimeError("Expected the accepted Cedar v1 files")
+    confirm(daniel, saved)
+    expect(daniel.get_by_role("status")).to_contain_text(re.compile(r"Receipt DR-\d+ confirms v1"))
+    daniel.get_by_role("button", name="Record kickoff for v1").click()
+    expect(daniel.get_by_text(re.compile(r"Held .* · v1 · Daniel"))).to_be_visible()
+
+    propose_cedar_amendment(maya)
+    daniel.goto(workspace)
+    daniel.get_by_role("link", name="v2 · Internal review").click()
+    daniel.get_by_role("button", name="Approve v2 for customer review").click()
+    priya.goto(workspace)
+    priya.get_by_role("link", name="Cedar invoice integration · v2").click()
+    expect(priya.locator(".session")).to_contain_text("Priya")
+    expect(priya.locator(".agreement-heading")).to_contain_text("Cedar Retail")
+    expect(priya.locator(".agreement-heading")).to_contain_text("v2 · Customer review")
+    expect(priya.get_by_role("button", name="Acknowledge v2 in full")).to_be_visible()
+    expect(priya.get_by_role("heading", name="Internal record")).to_have_count(0)
+    priya.get_by_role("link", name="Compare versions").click()
+    diff = priya.locator("#changes")
+    expect(diff.locator("header")).to_contain_text("Changes from v1 to v2")
+    expect(diff.locator("header")).to_contain_text("v1 remains the current delivery agreement")
+    item = diff.locator(".comparison-item").filter(has=priya.get_by_role("heading", name="Modified · R-17 · Requirement"))
+    prior, proposed = item.locator(".value-pair div").all()
+    expect(prior).to_contain_text("v1 · Prior agreement")
+    expect(prior).to_contain_text("nightly export of up to 500 invoices")
+    expect(proposed).to_contain_text("v2 · Proposed value")
+    expect(proposed).to_contain_text("2,000 invoices")
+    capture(priya, work, "amendment-diff.png", diff.locator("header"), item)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, required=True, help="destination for the three release PNGs")
+    dest = parser.parse_args().output_dir.resolve()
+    with tempfile.TemporaryDirectory(prefix="cedar-readme-") as tmp:
+        work = Path(tmp)
+        data = work / "database"
+        os.environ["HANDOFF_DATA_DIR"] = str(data)
+        os.environ["DJANGO_SETTINGS_MODULE"] = "contract.settings"
+        django.setup()
+        from handoff.tests.test_phase06_browser import command, server
+
+        command(data, "migrate", "--noinput")
+        command(data, "seed_example")
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        with server(data, port, work / "server.log") as url, sync_playwright() as playwright:
+            browser = playwright.chromium.launch(args=["--force-color-profile=srgb"])
+            collect(browser, url, work)
+            browser.close()
+        dest.mkdir(parents=True, exist_ok=True)
+        for image in work.glob("*.png"):
+            shutil.copyfile(image, dest / image.name)
+
+
+if __name__ == "__main__":
+    main()

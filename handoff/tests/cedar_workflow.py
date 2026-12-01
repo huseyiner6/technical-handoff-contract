@@ -6,8 +6,9 @@ from playwright.sync_api import expect
 from .test_phase01_foundation import EXAMPLE_PASSWORD
 
 
-def open_workspace(browser, identity, base_url):
-    page = browser.new_context(viewport={"width": 1200, "height": 900}).new_page()
+def open_workspace(browser, identity, base_url, **context_options):
+    options = {"viewport": {"width": 1200, "height": 900}, **context_options}
+    page = browser.new_context(**options).new_page()
     page.set_default_timeout(6500)
     page.goto(base_url)
     page.get_by_label("Username").fill(f"demo.{identity}")
