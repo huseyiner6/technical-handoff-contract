@@ -6,6 +6,8 @@
 <h1>{{ shared.opportunity }}</h1><p>{% if preview %}Customer preview · {% endif %}{% if number %}v{{ number }} · {{ state }}{% else %}Draft revision {{ draft_revision }}{% endif %}</p></div>
 {% if private %}<a class="btn" href="{% url 'version_preview' workspace.pk handoff_id version_id %}">Preview customer view</a>{% endif %}
 {% if preview %}{% if number %}<a class="btn" href="{% url 'version_detail' workspace.pk handoff_id version_id %}">Return to version</a>{% else %}<a class="btn" href="{% url 'handoff_detail' workspace.pk handoff_id %}">Return to draft</a>{% endif %}{% endif %}</header>
+{% if version_id and not preview %}<nav class="tabs" aria-label="Version navigation"><a href="{% url 'version_history' workspace.pk handoff_id version_id %}">Handoff history</a>
+{% if expected_state == "accepted" or expected_state == "superseded" %}<a href="{% url 'delivery_page' workspace.pk handoff_id version_id %}">Delivery package</a>{% endif %}</nav>{% endif %}
 {% if can_amend %}<a class="btn primary" href="{% url 'start_amendment' workspace.pk handoff_id version_id %}">Start a change request</a>{% endif %}
 {% if can_approve or can_ack %}<p class="notice">Review the scope and acceptance conditions below. <a href="#decision">Record your decision</a></p>{% endif %}
 {% if parent_number %}{% include "handoff/version_diff.html" %}{% endif %}

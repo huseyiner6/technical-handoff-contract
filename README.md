@@ -2,6 +2,8 @@
 
 Technical Handoff Contract is a local workspace for agreeing what a customer will receive before implementation starts. Sign in with a separate identity for each participant. Workspace administrators manage internal team roles and customer accounts.
 
+[Local setup](#run-locally) · [Cedar walkthrough](#draft-and-evidence-walkthrough) · [Delivery and kickoff](#delivery-and-kickoff) · [Tests](#tests)
+
 ## Run locally
 
 Install Python 3.12 with venv support. The commands below run from the repository root on macOS or Linux. Installation needs internet access. The application runs locally without external credentials.
@@ -91,3 +93,39 @@ The **Cedar invoice integration** example in Northline contains the discovery tr
 2. In **Scope matrix**, update R-17's rationale to describe the new limit. On AC-17, update the operating conditions and pass condition from 500 to 2,000. Capture any new supporting evidence and link its revision to R-17. Previously captured statements keep their original wording. To propose removing an obsolete requirement, criterion or note, open its editor and use **Remove … from this draft**.
 3. Inspect **Preview customer view → Changes from v1** and submit for internal review. The handoff list still identifies v1 as current. Daniel can read the internal comparison, while Priya's comparison contains shared scope and published evidence. Their decisions apply to the frozen successor.
 4. After Priya acknowledges the successor, **Current baseline** opens v2. Use **Versions** on the handoff to reopen v1, its original scope and decision receipts. A conflicting draft save identifies the winning revision. Reopen the current revision, compare your unsaved values and reapply the edits that are still needed.
+
+
+## Delivery and kickoff
+
+1. Sign in as Daniel and open **Current baseline → Delivery package**. Read the agreement preview and both approval receipts. Choose **Generate delivery package**, then **Download package**. An assigned project manager can also generate the files. People with live access to this version can read its generated shared files.
+2. Unzip the package in a delivery folder outside the repository (or in the ignored `exports/` folder). Open `handoff-<id>-v<number>.md` in a Markdown viewer. The adjacent UTF-8 JSON uses schema version 1. Each requirement contains its criteria, obligations and approved evidence references. Go-live and POC records reference those items by stable ID. The contract ID distinguishes snapshots and the local link rechecks access when opened. Compare the fictional Cedar files from a completed local workflow. [Markdown agreement](examples/cedar-delivery/handoff-1-v1.md) · [JSON agreement](examples/cedar-delivery/handoff-1-v1.json)
+3. In **Verify saved agreement**, Daniel selects the saved JSON, enters the delivery folder or repository reference, and chooses **Confirm receipt**. Verification matches the exact file bytes by SHA-256 against this version’s generated export. Repeating the same confirmation returns its original receipt. Each accepted version has its own export and delivery status.
+4. Enter the actual kickoff date (UTC) on the version used and choose **Record kickoff**. The date must fall within that version’s accepted period and on or before today. **Handoff history** lists events in chronological order and links to their agreements. To open the v1 kickoff after accepting v2, follow **Open v1 agreement** on the kickoff event. Guest history follows live version invitations and displays shared events.
+
+## Evidence retention
+
+A workspace administrator opens **Evidence retention**, sets the raw capture retention period in days and chooses **Save retention settings**. A blank period keeps captures until manual removal. **Remove expired raw captures** applies the saved period to existing captures across the workspace. Run it when processing expired material.
+
+For a specific assigned handoff, open the exact evidence revision and expand **Remove source material**. **Raw capture only** purges the captured quotation or observation, private link and POC capture values. Source identification, locator, capture time and dated removal markers preserve provenance. **Raw and published text** also replaces its published excerpt in the draft and historical agreements. The operation scrubs verbatim copies in attached scope, review and history records. An affected shared package must be generated again. Its earlier digest and receipt remain traceable, and the prior file cannot verify against the newly generated export.
+
+Copies in delivery folders and older backups require separate handling by their custodians. Before restoring an older backup into use, reapply removals made since that backup and verify historical access.
+
+## Back up and restore
+
+From the repository root, create a consistent SQLite backup while the application is running. Use a new destination filename for each backup. Keep backups private.
+
+```sh
+mkdir -p -m 700 backups
+.venv/bin/python manage.py backup_handoff backups/handoff.sqlite3
+```
+
+Stop the server with Ctrl+C and run the original start command to reopen the same live database. To inspect an independent restore, create a fresh directory and copy the backup into it before starting the app. Run the following commands together in the same shell.
+
+```sh
+restore_dir=$(mktemp -d)
+cp backups/handoff.sqlite3 "$restore_dir/db.sqlite3"
+HANDOFF_DATA_DIR="$restore_dir" .venv/bin/python manage.py migrate
+HANDOFF_DATA_DIR="$restore_dir" .venv/bin/python manage.py runserver --insecure 127.0.0.1:8000
+```
+
+Sign in again. The fresh directory receives its own signing key. Inspect the pending draft, current and prior versions, decision and delivery receipts, and kickoff history. Recheck the customer invitation and sign in with a second workspace account to verify its access boundary. Use the original loopback host and port for links embedded in previously saved files.

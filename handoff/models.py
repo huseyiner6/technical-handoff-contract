@@ -6,6 +6,7 @@ from django.db import models
 
 class Workspace(models.Model):
     name = models.CharField(max_length=120)
+    raw_retention_days = models.PositiveIntegerField(null=True, blank=True)
     fixture_key = models.CharField(max_length=64, unique=True, null=True, editable=False)
 
     class Meta:
@@ -198,6 +199,8 @@ class SourceRevision(models.Model):
     expected = models.TextField(blank=True)
     observed = models.TextField(blank=True)
     result = models.CharField(max_length=10, choices=Result, blank=True)
+    raw_removed_at = models.DateTimeField(null=True, editable=False)
+    shared_removed_at = models.DateTimeField(null=True, editable=False)
     captured_at = models.DateTimeField(auto_now_add=True)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
 
@@ -426,3 +429,31 @@ class ReviewInvitation(models.Model):
             models.UniqueConstraint(fields=["version", "member"], condition=models.Q(revoked_at__isnull=True),
                                     name="one_current_invitation")
         ]
+
+
+class DeliveryExport(models.Model):
+    version = models.ForeignKey(ContractVersion, on_delete=models.CASCADE, related_name="exports")
+    schema_version = models.PositiveSmallIntegerField()
+    digest = models.CharField(max_length=64)
+    version_url = models.URLField(max_length=500)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    generated_at = models.DateTimeField(auto_now_add=True)
+    restricted_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["version", "digest"], name="unique_version_export")]
+
+
+class DeliveryReceipt(models.Model):
+    export = models.OneToOneField(DeliveryExport, on_delete=models.CASCADE, related_name="receipt")
+    destination = models.CharField(max_length=500)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    confirmed_at = models.DateTimeField(auto_now_add=True)
+
+
+class Kickoff(models.Model):
+    handoff = models.OneToOneField(Handoff, on_delete=models.CASCADE, related_name="kickoff")
+    version = models.ForeignKey(ContractVersion, on_delete=models.CASCADE, related_name="kickoffs")
+    held_on = models.DateField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    recorded_at = models.DateTimeField(auto_now_add=True)

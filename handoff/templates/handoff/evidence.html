@@ -26,4 +26,11 @@
     {% if rev.source_version %} · {{ rev.source_version }}{% endif %}</li>{% endfor %}</ul>
 {% if revision.requirement_links.all %}<h3>Linked requirements</h3><ul>{% for link in revision.requirement_links.all %}<li><a href="{% url 'scope_matrix' workspace.pk handoff.pk %}#{{ link.requirement.item_id }}">{{ link.requirement }}</a> · {{ link.get_relation_display }}</li>{% endfor %}</ul>{% endif %}
 </aside></div>
+{% if revision.raw_removed_at %}<p class="notice">Raw capture removed {{ revision.raw_removed_at|date:"Y-m-d H:i:s T" }}.{% if revision.shared_removed_at %} Published excerpt removed {{ revision.shared_removed_at|date:"Y-m-d H:i:s T" }}.{% endif %}</p>{% endif %}
+{% if member.is_admin and not revision.shared_removed_at %}<section class="panel"><details><summary>Remove source material</summary>
+<p>Remove this revision’s raw capture. To erase its published excerpt from the draft, historical agreements and future exports, choose raw and published text. Copies already saved outside this application are managed by their recipients.</p>
+<form method="post" action="{% url 'remove_capture' workspace.pk handoff.pk source.pk revision.pk %}">{% csrf_token %}
+<label for="removal-scope">Removal scope</label><select id="removal-scope" name="scope" required><option value="">Choose scope</option>
+{% if not revision.raw_removed_at %}<option value="raw">Raw capture only</option>{% endif %}<option value="published">Raw and published text</option></select>
+<button class="btn" type="submit">Remove selected material</button></form></details></section>{% endif %}
 {% endblock %}

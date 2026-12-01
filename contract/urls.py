@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
-from handoff import deal_views, review_views, scope_views, views
+from handoff import deal_views, delivery_views, review_views, scope_views, views
 from handoff.forms import LocalAuthenticationForm
 
 urlpatterns = [
@@ -52,4 +52,13 @@ urlpatterns += [
     path(scope + "poc/<int:revision_id>/disposition/", scope_views.scope_form, {"kind": "poc"}, name="poc_edit"),
     path(scope + "<slug:kind>/<int:item_id>/remove/", scope_views.remove_scope_item, name="scope_remove"),
     path(scope + "<slug:kind>/<int:item_id>/edit/", scope_views.scope_form, name="scope_edit"),
+]
+
+urlpatterns += [
+    path(version + "delivery/", delivery_views.delivery_page, name="delivery_page"),
+    path(version + "delivery/download/<slug:extension>/", delivery_views.delivery_page, name="delivery_file"),
+    path(version + "history/", delivery_views.history, name="version_history"),
+    path(draft + "history/", delivery_views.history, name="handoff_history"),
+    path("w/<int:workspace_id>/retention/", delivery_views.retention, name="retention"),
+    path(source + "<int:revision_id>/remove/", delivery_views.remove_capture, name="remove_capture"),
 ]

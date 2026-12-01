@@ -1,0 +1,27 @@
+{% extends "handoff/base.html" %}
+{% block title %}Delivery · {{ version.reference }}{% endblock %}
+{% block crumb %}<span>/</span><a href="{% url 'version_detail' workspace.pk version.handoff_id version.pk %}">{{ version.reference }} agreement</a>{% endblock %}
+{% block content %}
+<header class="heading-line"><div><small>{{ shared.account }} · H-{{ version.handoff_id }} · C-{{ version.pk }}</small>
+<h1>Delivery package</h1><p>{{ shared.opportunity }} · {{ version.reference }} · {{ version.get_state_display }}</p></div>
+<a class="btn" href="{% url 'version_history' workspace.pk version.handoff_id version.pk %}">Handoff history</a></header>
+<section class="panel" aria-label="Delivery status"><h2>Transfer {{ version.reference }}</h2>
+{% if export %}<p>Export E-{{ export.pk }} · JSON schema {{ export.schema_version }} · {{ export.generated_at|date:"Y-m-d H:i:s T" }}</p>
+<p><a class="btn primary" href="{% url 'delivery_file' workspace.pk version.handoff_id version.pk 'zip' %}">Download package</a>
+<a class="btn" href="{% url 'delivery_file' workspace.pk version.handoff_id version.pk 'md' %}">Download Markdown</a>
+<a class="btn" href="{% url 'delivery_file' workspace.pk version.handoff_id version.pk 'json' %}">Download JSON</a></p>
+{% if export.receipt %}<p>Verified · Receipt DR-{{ export.receipt.pk }} · {{ export.receipt.confirmed_at|date:"Y-m-d H:i:s T" }}{% if not member.is_guest %} · {{ export.receipt.destination }}{% endif %}</p>
+{% else %}<p>Awaiting receipt verification.</p>{% endif %}
+{% else %}<p>No current export for {{ version.reference }}.</p>
+{% if can_generate %}<form method="post">{% csrf_token %}<button class="btn primary" name="action" value="generate">Generate delivery package</button></form>{% endif %}{% endif %}
+{% for old in previous_receipts %}<p>Prior receipt DR-{{ old.receipt.pk }} · Export E-{{ old.pk }} restricted {{ old.restricted_at|date:"Y-m-d H:i:s T" }}.</p>{% endfor %}
+</section>
+{% if lead and export %}<section class="panel"><h2>Verify saved agreement</h2><p>Open the Markdown in your delivery folder. Select the JSON you saved alongside it.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{% include "handoff/fields.html" with form=verify_form %}
+<button class="btn primary" name="action" value="verify">Confirm receipt for {{ version.reference }}</button></form></section>{% endif %}
+{% if kickoff.version_id == version.pk %}<section class="panel"><h2>Kickoff</h2><p>Held {{ kickoff.held_on|date:"Y-m-d" }} (UTC) · {{ version.reference }} · {{ kickoff.actor.get_full_name|default:kickoff.actor.username }}</p></section>
+{% elif lead and not kickoff %}<section class="panel"><h2>Kickoff</h2><form method="post">{% csrf_token %}{% include "handoff/fields.html" with form=kickoff_form %}
+<button class="btn" name="action" value="kickoff">Record kickoff for {{ version.reference }}</button></form></section>{% endif %}
+<h2>Agreement preview</h2>{% include "handoff/shared_agreement.html" %}
+<section class="panel"><h2>Approval receipts</h2>{% for a in approvals %}<p>{{ a.receipt_id }} · {{ a.decision }} · {{ a.actor }} · {{ a.timestamp }} · {{ a.contract_id }}</p>{% endfor %}</section>
+{% endblock %}

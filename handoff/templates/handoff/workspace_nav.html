@@ -2,4 +2,4 @@
                                                        {% if active == 'handoffs' %}aria-current="page"{% endif %}>Handoffs</a>
 <a href="{% url 'review_queue' workspace.pk %}" {% if active == 'reviews' %}aria-current="page"{% endif %}>Review queue</a>
 {% if member.is_admin %}<a href="{% url 'people' workspace.pk %}"
-                           {% if active == 'people' %}aria-current="page"{% endif %}>People &amp; accounts</a>{% endif %}</nav>
+                           {% if active == 'people' %}aria-current="page"{% endif %}>People &amp; accounts</a><a href="{% url 'retention' workspace.pk %}" {% if active == 'retention' %}aria-current="page"{% endif %}>Evidence retention</a>{% endif %}</nav>

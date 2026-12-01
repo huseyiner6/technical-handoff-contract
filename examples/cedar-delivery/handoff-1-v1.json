@@ -1,0 +1,112 @@
+{
+  "account": "Cedar Retail",
+  "account_id": 1,
+  "approvals": [
+    {
+      "actor": "Daniel",
+      "contract_id": "C-1",
+      "decision": "Approved for delivery",
+      "receipt_id": "D-1",
+      "timestamp": "2026-12-01T05:44:05.341960+00:00"
+    },
+    {
+      "actor": "Priya",
+      "contract_id": "C-1",
+      "decision": "Acknowledged in full",
+      "receipt_id": "D-2",
+      "timestamp": "2026-12-01T05:44:05.469392+00:00"
+    }
+  ],
+  "contract_id": "C-1",
+  "customer": "Priya",
+  "go_live": "Go live after Cedar supplies the representative data and AC-17 passes.",
+  "go_live_criteria": [
+    "AC-17"
+  ],
+  "go_live_dependencies": [
+    "N-2"
+  ],
+  "go_live_id": "GL-1",
+  "handoff_id": 1,
+  "lead": "Daniel",
+  "opportunity": "Cedar invoice integration",
+  "opportunity_ref": "NORTH-017",
+  "outcome": "Cedar Retail receives the invoices it needs for daily reconciliation.",
+  "outcome_id": "O-1",
+  "owner": "Maya",
+  "parent_contract_id": null,
+  "poc_dispositions": [
+    {
+      "criterion": "AC-17",
+      "exclusion": "",
+      "id": "POC-2",
+      "limitation": ""
+    }
+  ],
+  "requirements": [
+    {
+      "criteria": [
+        {
+          "conditions": "Stage 500 representative invoices by 01:00 UTC.",
+          "id": "AC-17",
+          "owner": "Daniel",
+          "pass_rule": "All 500 unique IDs appear exactly once by 02:00 UTC and totals match.",
+          "procedure": "Run the nightly export and compare source and destination invoice IDs.",
+          "title": "Nightly invoice reconciliation"
+        }
+      ],
+      "decision": "In scope",
+      "evidence": [
+        {
+          "excerpt": "",
+          "id": "S-1/REV-1",
+          "relation": "Contradicts"
+        },
+        {
+          "excerpt": "",
+          "id": "S-2/REV-2",
+          "relation": "Qualifies"
+        },
+        {
+          "excerpt": "",
+          "id": "S-3/REV-4",
+          "relation": "Supports"
+        },
+        {
+          "excerpt": "Nightly export of up to 500 invoices. Near-real-time sync is excluded.",
+          "id": "S-4/REV-5",
+          "relation": "Supports"
+        }
+      ],
+      "id": "R-17",
+      "notes": [
+        {
+          "action": "",
+          "consequence": "",
+          "description": "Near-real-time invoice sync is excluded from delivery.",
+          "due_point": "",
+          "id": "N-1",
+          "kind": "Exclusion",
+          "owner": "",
+          "status": "Recorded"
+        },
+        {
+          "action": "Provide representative invoices to Daniel.",
+          "consequence": "Verification cannot start until the data arrive.",
+          "description": "Cedar provides representative invoice data.",
+          "due_point": "Before user acceptance testing",
+          "id": "N-2",
+          "kind": "Dependency",
+          "owner": "Priya",
+          "status": "Open"
+        }
+      ],
+      "owner": "Maya",
+      "rationale": "The clarified SOW commits Northline to a nightly export of up to 500 invoices.",
+      "title": "Invoice delivery frequency and volume"
+    }
+  ],
+  "schema_version": 1,
+  "version": 1,
+  "version_url": "http://127.0.0.1:8000/w/1/handoffs/1/versions/1/"
+}

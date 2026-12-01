@@ -1,0 +1,12 @@
+{% extends "handoff/base.html" %}
+{% block title %}Handoff history{% endblock %}
+{% block content %}
+<header><small>H-{{ handoff_id }}</small><h1>Handoff history</h1></header>
+<ol class="rows" aria-label="Events in chronological order">{% for row in events %}<li><div class="row-content">
+<small>{{ row.event.occurred_at|date:"Y-m-d H:i:s T" }} · {{ row.event.actor.get_full_name|default:row.event.actor.username }}</small>
+<strong>{{ row.label }}</strong>
+<span>{{ row.event.version_ref }}{% for item, link in row.items %} · {% if link %}<a href="{{ link }}">{{ item }}</a>{% else %}{{ item }}{% endif %}{% endfor %}</span>
+{% if row.reason %}<span>{{ row.reason }}</span>{% endif %}
+{% if row.version %}<a href="{% url 'version_detail' workspace.pk handoff_id row.version.pk %}">Open {{ row.version.reference }} agreement</a>{% endif %}
+</div></li>{% empty %}<li>No events available.</li>{% endfor %}</ol>
+{% endblock %}
