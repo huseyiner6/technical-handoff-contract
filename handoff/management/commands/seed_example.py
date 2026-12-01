@@ -58,14 +58,32 @@ class Command(BaseCommand):
                 "customer_reviewer": workspace.memberships.get(user__username="demo.priya"),
             }
         )
-        if not created:
+        if created:
+            record_event(handoff, author.user, "draft.created", item_id=f"H-{handoff.pk}")
+            for row in sources:
+                source = handoff.sources.create(category=row["category"])
+                for number, fields in enumerate(row["revisions"], 1):
+                    revision = SourceRevision.objects.create(source=source, number=number, author=author.user, **fields)
+                    handoff.revision += 1
+                    action = "source.captured" if number == 1 else "source.revised"
+                    record_event(handoff, author.user, action, item_id=f"S-{source.pk}/REV-{revision.pk}")
+        elif handoff.outcome or handoff.requirements.exists() or handoff.events.filter(action__startswith="scope.").exists():
             return
-        record_event(handoff, author.user, "draft.created", item_id=f"H-{handoff.pk}")
+        # Upgrade a previously seeded evidence-only draft using its original, unaltered captures.
+        refs = {}
         for row in sources:
-            source = handoff.sources.create(category=row["category"])
-            for number, fields in enumerate(row["revisions"], 1):
-                revision = SourceRevision.objects.create(source=source, number=number, author=author.user, **fields)
-                handoff.revision += 1
-                action = "source.captured" if number == 1 else "source.revised"
-                record_event(handoff, author.user, action, item_id=f"S-{source.pk}/REV-{revision.pk}")
-        handoff.save(update_fields=["revision", "updated_at"])
+            matches = SourceRevision.objects.filter(source__handoff=handoff, source__category=row["category"],
+                                                    number=len(row["revisions"]), **row["revisions"][-1])
+            if matches.count() != 1:
+                return
+            refs[row["category"]] = matches.get()
+        scope = json.loads(FIXTURE.with_name("cedar-scope.json").read_text())
+        handoff.outcome = scope["outcome"]
+        handoff.revision += 1
+        requirement = handoff.requirements.create(number=17, title=scope["requirement"], owner=author, rationale=scope["rationale"])
+        for category, relation in (("discovery", "contradicts"), ("poc", "qualifies"), ("sow", "supports")):
+            requirement.evidence.create(revision=refs[category], relation=relation)
+        requirement.conflicts.create(first=refs["discovery"], second=refs["sow"], disputed_claim=scope["disputed_claim"],
+                                     material=True, commercial=True)
+        record_event(handoff, author.user, "scope.example.prepared", item_id=requirement.item_id)
+        handoff.save(update_fields=["outcome", "revision", "updated_at"])

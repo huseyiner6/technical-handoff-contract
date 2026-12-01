@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
-from handoff import deal_views, views
+from handoff import deal_views, scope_views, views
 from handoff.forms import LocalAuthenticationForm
 
 urlpatterns = [
@@ -27,4 +27,16 @@ urlpatterns += [
     path(draft + "sources/new/", deal_views.evidence_form, name="evidence_create"),
     path(source + "revise/", deal_views.evidence_form, name="evidence_revise"),
     path(source + "<int:revision_id>/", deal_views.evidence_detail, name="evidence_detail"),
+]
+
+
+scope = draft + "scope/"
+urlpatterns += [
+    path(scope, scope_views.scope_matrix, name="scope_matrix"),
+    path(scope + "readiness/", scope_views.scope_matrix, {"check": True}, name="readiness"),
+    path(scope + "plan/", scope_views.scope_form, {"kind": "plan"}, name="scope_plan"),
+    path(scope + "requirements/new/", scope_views.scope_form, {"kind": "requirement"}, name="requirement_add"),
+    path(scope + "requirements/<int:requirement_id>/<slug:kind>/new/", scope_views.scope_form, name="scope_add"),
+    path(scope + "poc/<int:revision_id>/disposition/", scope_views.scope_form, {"kind": "poc"}, name="poc_edit"),
+    path(scope + "<slug:kind>/<int:item_id>/edit/", scope_views.scope_form, name="scope_edit"),
 ]

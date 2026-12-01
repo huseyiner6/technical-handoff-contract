@@ -1,0 +1,54 @@
+{% extends "handoff/base.html" %}
+{% block title %}Scope matrix · {{ handoff }}{% endblock %}
+{% block crumb %}<span aria-hidden="true">/</span><a href="{% url 'handoff_detail' workspace.pk handoff.pk %}">{{ handoff }}</a><span aria-hidden="true">/</span>Scope{% endblock %}
+{% block content %}
+<header class="heading-line"><div><small>{{ handoff }} · Draft revision {{ handoff.revision }}</small><h1>Scope matrix</h1></div>
+<a class="btn primary" href="{% url 'readiness' workspace.pk handoff.pk %}#readiness">Check readiness</a></header>
+{% if checked %}<section class="panel readiness" id="readiness" aria-labelledby="readiness-title" tabindex="-1">
+{% if blockers %}<h2 id="readiness-title">{{ blockers|length }} review blocker{{ blockers|pluralize }}</h2>{% include "handoff/blockers.html" with items=blockers %}
+{% else %}<h2 id="readiness-title">Ready for review</h2><p>All submission checks passed for draft revision {{ handoff.revision }}.</p>{% endif %}</section>{% endif %}
+<section class="panel">
+<div class="section-head compact"><h2>Customer outcome</h2>{% if can_edit %}<a href="{% url 'scope_plan' workspace.pk handoff.pk %}">Edit outcome and go-live</a>{% endif %}</div>
+<p class="excerpt">{{ handoff.outcome|default:"Outcome pending." }}</p>
+<h3>Go-live definition</h3><p class="excerpt">{{ handoff.go_live|default:"Definition pending." }}</p>
+{% for ac in handoff.go_live_criteria.all %}<a href="#{{ ac.item_id }}">{{ ac.item_id }}</a> {% endfor %}
+{% for note in handoff.go_live_dependencies.all %}<a href="#{{ note.item_id }}">{{ note.item_id }}</a> {% endfor %}
+</section>
+<div class="section-head"><h2>Requirements</h2>{% if can_edit %}<a class="btn" href="{% url 'requirement_add' workspace.pk handoff.pk %}">Add requirement</a>{% endif %}</div>
+<nav class="tabs" aria-label="Requirement filter"><a href="{% url 'scope_matrix' workspace.pk handoff.pk %}" {% if not only_unresolved %}aria-current="page"{% endif %}>All requirements</a>
+<a href="?filter=unresolved" {% if only_unresolved %}aria-current="page"{% endif %}>Unresolved items</a></nav>
+<div class="scope-list">{% for req in requirements %}
+<article class="panel scope-item" id="{{ req.item_id }}">
+<div class="section-head compact"><h3>{{ req }}</h3>{% if can_edit %}<a href="{% url 'scope_edit' workspace.pk handoff.pk 'requirement' req.pk %}">Edit {{ req.item_id }}</a>{% endif %}</div>
+<dl class="fact-grid"><div><dt>Scope decision</dt><dd>{{ req.get_decision_display }}</dd></div><div><dt>Accountable owner</dt><dd>{{ req.owner.display_name|default:"Unassigned" }}</dd></div>
+<div><dt>Acceptance criteria</dt><dd>{% for ac in req.criteria.all %}<a href="#{{ ac.item_id }}">{{ ac.item_id }}</a> {% empty %}Pending{% endfor %}</dd></div>
+<div class="wide"><dt>Rationale</dt><dd>{{ req.rationale|default:"Pending" }}</dd></div></dl>
+{% include "handoff/blockers.html" with items=req.blockers %}
+<h4>Evidence references</h4>
+{% for link in req.evidence.all %}<details><summary>{{ link.get_relation_display }} · {{ link.revision.title }} · rev {{ link.revision.number }}</summary>
+<p class="excerpt">{{ link.revision.private_excerpt }}</p>{% include "handoff/source_link.html" with rev=link.revision %}</details>{% empty %}<p>No sources linked.</p>{% endfor %}
+{% for issue in req.conflicts.all %}<section class="scope-entry" id="{{ issue.item_id }}"><h4>{{ issue.item_id }} · {% if issue.material %}Material{% else %}Recorded{% endif %} conflict</h4>
+<p>{{ issue.disputed_claim }}</p><ul><li>{% include "handoff/source_link.html" with rev=issue.first %}</li><li>{% include "handoff/source_link.html" with rev=issue.second %}</li></ul>
+{% if issue.resolved_on %}<p>Resolved {{ issue.resolved_on|date:"Y-m-d" }} by {{ issue.parties }}. Recorded by {{ issue.recorded_by.get_full_name|default:issue.recorded_by.username }}.</p><p>{{ issue.resolution }}</p>{% include "handoff/source_link.html" with rev=issue.basis %}
+{% else %}<p>Awaiting resolution.</p>{% endif %}
+{% include "handoff/blockers.html" with items=issue.blockers %}
+{% if can_edit %}<a href="{% url 'scope_edit' workspace.pk handoff.pk 'conflict' issue.pk %}">{% if issue.resolved_on %}Edit resolution{% else %}Resolve conflict{% endif %}</a>{% endif %}</section>{% endfor %}
+{% for ac in req.criteria.all %}<section class="scope-entry" id="{{ ac.item_id }}"><h4>{{ ac }}</h4>
+<dl class="fact-grid"><div><dt>Operating conditions</dt><dd>{{ ac.conditions|default:"Pending" }}</dd></div><div><dt>Verification procedure</dt><dd>{{ ac.procedure|default:"Pending" }}</dd></div>
+<div><dt>Observable pass condition</dt><dd>{{ ac.pass_rule|default:"Pending" }}</dd></div><div><dt>Verification owner</dt><dd>{{ ac.owner.display_name|default:"Unassigned" }}</dd></div></dl>
+{% include "handoff/blockers.html" with items=ac.blockers %}{% if can_edit %}<a href="{% url 'scope_edit' workspace.pk handoff.pk 'criterion' ac.pk %}">Edit {{ ac.item_id }}</a>{% endif %}</section>{% endfor %}
+{% for note in req.notes.all %}<section class="scope-entry" id="{{ note.item_id }}"><h4>{{ note.item_id }} · {{ note.get_kind_display }}</h4>
+<p>{{ note.description }}</p><p>{{ note.get_status_display }}{% if note.owner %} · {{ note.owner.display_name }}{% endif %}</p>
+{% if note.consequence %}<p>Consequence · {{ note.consequence }}</p>{% endif %}{% if note.action %}<p>Action · {{ note.action }}</p>{% endif %}{% if note.due_point %}<p>Due · {{ note.due_point }}</p>{% endif %}
+{% include "handoff/blockers.html" with items=note.blockers %}{% if can_edit %}<a href="{% url 'scope_edit' workspace.pk handoff.pk 'note' note.pk %}">Edit {{ note.item_id }}</a>{% endif %}</section>{% endfor %}
+{% if can_edit %}<nav class="scope-actions" aria-label="Add to {{ req.item_id }}"><a href="{% url 'scope_add' workspace.pk handoff.pk req.pk 'criterion' %}">Add criterion</a>
+<a href="{% url 'scope_add' workspace.pk handoff.pk req.pk 'note' %}">Add scope note or obligation</a><a href="{% url 'scope_add' workspace.pk handoff.pk req.pk 'conflict' %}">Flag conflict</a></nav>{% endif %}
+</article>{% empty %}<p class="empty-small">No {% if only_unresolved %}unresolved {% endif %}requirements.</p>{% endfor %}</div>
+{% if pocs %}<section><h2 class="section-head">POC dispositions</h2><div class="scope-list">{% for rev in pocs %}<article class="panel">
+<h3>POC-{{ rev.pk }} · {{ rev.criterion }}</h3><p>{{ rev.get_result_display }} · {{ rev.observed }}</p>
+{% include "handoff/source_link.html" with rev=rev %}
+{% if rev.disposition.criterion_id %}<p>Mapped to <a href="#{{ rev.disposition.criterion.item_id }}">{{ rev.disposition.criterion }}</a></p>{% endif %}
+{% if rev.disposition.exclusion %}<p>Excluded · {{ rev.disposition.exclusion }}</p>{% endif %}
+{% if rev.disposition.limitation %}<p>{{ rev.disposition.limitation }}</p>{% endif %}
+{% include "handoff/blockers.html" with items=rev.blockers %}{% if can_edit %}<a href="{% url 'poc_edit' workspace.pk handoff.pk rev.pk %}">Edit POC disposition</a>{% endif %}</article>{% endfor %}</div></section>{% endif %}
+{% endblock %}

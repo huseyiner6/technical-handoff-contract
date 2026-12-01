@@ -1,0 +1,3 @@
+{% if items %}<ul class="blockers">{% for b in items %}
+<li>{% if can_edit %}<a href="{{ b.fix_url }}"><strong>{{ b.item_id }}</strong> · {{ b.reason }}</a>{% else %}<strong>{{ b.item_id }}</strong> · {{ b.reason }}{% endif %}</li>
+{% endfor %}</ul>{% endif %}

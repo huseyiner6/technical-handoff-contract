@@ -1,0 +1,6 @@
+{
+  "outcome": "Cedar Retail receives the invoices it needs for daily reconciliation.",
+  "requirement": "Invoice delivery frequency and volume",
+  "rationale": "The discovery promise and the evaluated nightly export need clarification.",
+  "disputed_claim": "Discovery promised near-real-time invoice delivery. SOW revision 2 commits to a nightly export."
+}

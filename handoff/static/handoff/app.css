@@ -681,3 +681,18 @@ input[type="checkbox"] {
   .deal-row, .fact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .evidence-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+.scope-list { display: grid; gap: 16px; margin-top: 16px; }
+.scope-item, .readiness { overflow-wrap: anywhere; }
+.scope-item details { border-top: 1px solid var(--line); padding: 9px 0; }
+.scope-item summary { cursor: pointer; font-weight: 600; }
+.scope-item details p, .scope-entry p { margin: 6px 0; }
+.scope-item h4 { margin: 16px 0 6px; font-size: 16px; }
+.scope-entry { border-top: 1px solid var(--line); padding: 10px 0; }
+.scope-actions { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 16px; }
+.blockers { padding-left: 20px; }
+.blockers li + li { margin-top: 6px; }
+.compact { margin: 0 0 10px; }
+.readiness { margin-bottom: 18px; border-left: 4px solid var(--forest); }
+.form-context { margin-bottom: 14px; }
+.panel > p + h3 { margin-top: 20px; }

@@ -82,6 +82,10 @@ class Handoff(models.Model):
     customer_reviewer = models.ForeignKey(Membership, null=True, blank=True, on_delete=models.SET_NULL, related_name="customer_handoffs")
     contributors = models.ManyToManyField(Membership, blank=True, related_name="contributed_handoffs")
     viewers = models.ManyToManyField(Membership, blank=True, related_name="viewable_handoffs")
+    outcome = models.TextField(blank=True)
+    go_live = models.TextField(blank=True)
+    go_live_criteria = models.ManyToManyField("Criterion", blank=True, related_name="+")
+    go_live_dependencies = models.ManyToManyField("ScopeNote", blank=True, related_name="+")
     revision = models.PositiveIntegerField(default=1)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -183,3 +187,127 @@ class AuditEvent(models.Model):
 
     class Meta:
         ordering = ["occurred_at", "pk"]
+
+
+class Requirement(models.Model):
+    class Decision(models.TextChoices):
+        UNRESOLVED = "unresolved", "Unresolved"
+        IN = "in", "In scope"
+        OUT = "out", "Out of scope"
+
+    handoff = models.ForeignKey(Handoff, on_delete=models.CASCADE, related_name="requirements")
+    number = models.PositiveIntegerField()
+    title = models.CharField(max_length=200)
+    decision = models.CharField(max_length=10, choices=Decision, default=Decision.UNRESOLVED)
+    owner = models.ForeignKey(Membership, null=True, blank=True, on_delete=models.SET_NULL)
+    rationale = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["number"]
+        constraints = [models.UniqueConstraint(fields=["handoff", "number"], name="unique_requirement_number")]
+
+    @property
+    def item_id(self):
+        return f"R-{self.number}"
+
+    def __str__(self):
+        return f"{self.item_id} · {self.title}"
+
+
+class RequirementEvidence(models.Model):
+    class Relation(models.TextChoices):
+        SUPPORTS = "supports", "Supports"
+        QUALIFIES = "qualifies", "Qualifies"
+        CONTRADICTS = "contradicts", "Contradicts"
+
+    requirement = models.ForeignKey(Requirement, on_delete=models.CASCADE, related_name="evidence")
+    revision = models.ForeignKey(SourceRevision, on_delete=models.CASCADE, related_name="requirement_links")
+    relation = models.CharField(max_length=15, choices=Relation)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [models.UniqueConstraint(fields=["requirement", "revision"], name="unique_evidence_reference")]
+
+
+class Criterion(models.Model):
+    handoff = models.ForeignKey(Handoff, on_delete=models.CASCADE, related_name="criteria")
+    requirement = models.ForeignKey(Requirement, on_delete=models.CASCADE, related_name="criteria")
+    number = models.PositiveIntegerField()
+    title = models.CharField(max_length=200)
+    conditions = models.TextField(blank=True)
+    procedure = models.TextField(blank=True)
+    pass_rule = models.TextField(blank=True)
+    owner = models.ForeignKey(Membership, null=True, blank=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        ordering = ["number"]
+        constraints = [models.UniqueConstraint(fields=["handoff", "number"], name="unique_criterion_number")]
+
+    @property
+    def item_id(self):
+        return f"AC-{self.number}"
+
+    def __str__(self):
+        return f"{self.item_id} · {self.title}"
+
+
+class ScopeNote(models.Model):
+    class Kind(models.TextChoices):
+        OBLIGATION = "obligation", "Obligation"
+        DEPENDENCY = "dependency", "Dependency"
+        RISK = "risk", "Risk"
+        ASSUMPTION = "assumption", "Assumption"
+        GAP = "gap", "Product gap"
+        EXCEPTION = "exception", "Exception"
+        WORKAROUND = "workaround", "Workaround"
+        EXCLUSION = "exclusion", "Exclusion"
+
+    class Status(models.TextChoices):
+        RECORDED = "recorded", "Recorded"
+        OPEN = "open", "Open"
+        COMPLETE = "complete", "Completed"
+
+    requirement = models.ForeignKey(Requirement, on_delete=models.CASCADE, related_name="notes")
+    kind = models.CharField(max_length=16, choices=Kind)
+    description = models.TextField()
+    status = models.CharField(max_length=12, choices=Status, default=Status.RECORDED)
+    consequence = models.TextField(blank=True)
+    owner = models.ForeignKey(Membership, null=True, blank=True, on_delete=models.SET_NULL)
+    action = models.TextField(blank=True)
+    due_point = models.CharField(max_length=220, blank=True)
+
+    @property
+    def item_id(self):
+        return f"N-{self.pk}"
+
+    def __str__(self):
+        return f"{self.item_id} · {self.description}"
+
+
+class Conflict(models.Model):
+    requirement = models.ForeignKey(Requirement, on_delete=models.CASCADE, related_name="conflicts")
+    first = models.ForeignKey(SourceRevision, on_delete=models.CASCADE, related_name="+")
+    second = models.ForeignKey(SourceRevision, on_delete=models.CASCADE, related_name="+")
+    disputed_claim = models.TextField()
+    material = models.BooleanField(default=True)
+    commercial = models.BooleanField(default=False)
+    resolution = models.TextField(blank=True)
+    parties = models.CharField(max_length=250, blank=True)
+    resolved_on = models.DateField(null=True, blank=True)
+    basis = models.ForeignKey(SourceRevision, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    @property
+    def item_id(self):
+        return f"I-{self.pk}"
+
+
+class PocDisposition(models.Model):
+    revision = models.OneToOneField(SourceRevision, on_delete=models.CASCADE, related_name="disposition")
+    criterion = models.ForeignKey(Criterion, null=True, blank=True, on_delete=models.SET_NULL, related_name="poc_mappings")
+    exclusion = models.TextField(blank=True)
+    limitation = models.TextField(blank=True)
+
+    @property
+    def item_id(self):
+        return f"POC-{self.revision_id}"

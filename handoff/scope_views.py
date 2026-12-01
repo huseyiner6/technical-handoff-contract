@@ -1,0 +1,109 @@
+from collections import defaultdict
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_GET, require_http_methods
+
+from .access import can_edit_draft, draft_for
+from .drafts import StaleDraft, advance_draft, record_event
+from .models import Conflict, Criterion, Handoff, PocDisposition, Requirement, ScopeNote, Source
+from .readiness import validate_draft
+from .scope_forms import ConflictForm, CriterionForm, NoteForm, PlanForm, PocForm, RequirementForm, draft_revisions
+
+
+@login_required
+@require_GET
+def scope_matrix(request, workspace_id, handoff_id, check=False):
+    member, handoff = draft_for(request.user, workspace_id, handoff_id)
+    blockers = validate_draft(handoff)
+    grouped = defaultdict(list)
+    for blocker in blockers:
+        grouped[blocker.item_id].append(blocker)
+    only_unresolved = request.GET.get("filter") == "unresolved"
+    requirements = []
+    for req in handoff.requirements.select_related("owner__user").prefetch_related(
+            "evidence__revision__source", "criteria__owner__user", "notes__owner__user",
+            "conflicts__first__source", "conflicts__second__source", "conflicts__basis__source", "conflicts__recorded_by"):
+        req.blockers = grouped[req.item_id]
+        details = [*req.criteria.all(), *req.notes.all(), *req.conflicts.all()]
+        for detail in details:
+            detail.blockers = grouped[detail.item_id]
+        has_open_issue = any(issue for issue in req.conflicts.all() if not issue.resolved_on)
+        if not only_unresolved or req.blockers or has_open_issue or any(item.blockers for item in details):
+            requirements.append(req)
+    pocs = list(draft_revisions(handoff).filter(source__category=Source.Category.POC).select_related("disposition__criterion"))
+    for revision in pocs:
+        revision.blockers = grouped[f"POC-{revision.pk}"]
+    return render(request, "handoff/scope.html", {
+        "member": member, "workspace": member.workspace, "handoff": handoff, "can_edit": can_edit_draft(member, handoff),
+        "requirements": requirements, "pocs": pocs, "blockers": blockers, "checked": check,
+        "only_unresolved": only_unresolved,
+    })
+
+
+FORMS = {
+    "plan": (PlanForm, "Outcome and go-live"),
+    "requirement": (RequirementForm, "Requirement"),
+    "criterion": (CriterionForm, "Acceptance criterion"),
+    "note": (NoteForm, "Scope note or obligation"),
+    "conflict": (ConflictForm, "Evidence conflict"),
+    "poc": (PocForm, "POC disposition"),
+}
+
+
+def scope_instance(handoff, kind, item_id, requirement_id, revision_id):
+    if kind == "plan":
+        return handoff
+    if kind == "poc":
+        revision = get_object_or_404(draft_revisions(handoff), pk=revision_id, source__category=Source.Category.POC)
+        return getattr(revision, "disposition", None) or PocDisposition(revision=revision)
+    if kind == "requirement":
+        return get_object_or_404(handoff.requirements, pk=item_id) if item_id else Requirement(handoff=handoff)
+    models = {"criterion": Criterion, "note": ScopeNote, "conflict": Conflict}
+    if kind not in models:
+        raise Http404
+    model = models[kind]
+    if item_id:
+        return get_object_or_404(model, pk=item_id, requirement__handoff=handoff)
+    requirement = get_object_or_404(handoff.requirements, pk=requirement_id)
+    if kind == "criterion":
+        return Criterion(handoff=handoff, requirement=requirement)
+    return model(requirement=requirement)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def scope_form(request, workspace_id, handoff_id, kind, item_id=None, requirement_id=None, revision_id=None):
+    member, handoff = draft_for(request.user, workspace_id, handoff_id, write=True)
+    # Dedicated routes carry the plan and POC context. Nested routes only admit their item types.
+    if kind not in FORMS or (item_id and kind in ("plan", "poc")) or (requirement_id and kind not in ("criterion", "conflict", "note")):
+        raise Http404
+    instance = scope_instance(handoff, kind, item_id, requirement_id, revision_id)
+    form_class, title = FORMS[kind]
+    form = form_class(request.POST if request.method == "POST" else None, handoff=handoff, instance=instance)
+    status = 200
+    if request.method == "POST" and form.is_valid():
+        try:
+            advance_draft(handoff, form.cleaned_data["expected_revision"])
+        except StaleDraft as exc:
+            form.add_error(None, str(exc))
+            status = 409
+        else:
+            if kind == "conflict" and item_id:
+                instance.recorded_by = request.user
+            saved = form.save()
+            stable_id = f"H-{handoff.pk}" if isinstance(saved, Handoff) else saved.item_id
+            record_event(handoff, request.user, f"scope.{kind}.saved", item_id=stable_id)
+            messages.success(request, f"{title} saved.")
+            return redirect("scope_matrix", workspace_id=workspace_id, handoff_id=handoff.pk)
+    if item_id:
+        title = f"{instance.item_id} · {title}"
+    return render(request, "handoff/draft_form.html", {
+        "member": member, "workspace": member.workspace, "handoff": handoff, "form": form, "title": title,
+        "action": "Save changes", "stale": status == 409, "scope_form": True,
+        "scope_requirement": getattr(instance, "requirement", None), "poc_revision": getattr(instance, "revision", None) if kind == "poc" else None,
+    }, status=status)

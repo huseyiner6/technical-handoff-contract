@@ -24,5 +24,6 @@
 </section><aside class="panel" aria-label="Source revisions"><h2>Source revisions</h2>
     <ul>{% for rev in revisions %}<li><a {% if revision.pk == rev.pk %}aria-current="page"{% endif %} href="{% url 'evidence_detail' workspace.pk handoff.pk source.pk rev.pk %}">Revision {{ rev.number }}</a>
     {% if rev.source_version %} · {{ rev.source_version }}{% endif %}</li>{% endfor %}</ul>
+{% if revision.requirement_links.all %}<h3>Linked requirements</h3><ul>{% for link in revision.requirement_links.all %}<li><a href="{% url 'scope_matrix' workspace.pk handoff.pk %}#{{ link.requirement.item_id }}">{{ link.requirement }}</a> · {{ link.get_relation_display }}</li>{% endfor %}</ul>{% endif %}
 </aside></div>
 {% endblock %}

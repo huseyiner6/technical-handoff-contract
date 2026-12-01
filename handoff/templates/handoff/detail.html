@@ -6,6 +6,7 @@
     <h1>{{ handoff }}</h1><p>Draft · revision {{ handoff.revision }} · No accepted version</p></div>
     {% if can_edit or can_assign %}<a class="btn" href="{% url 'handoff_edit' workspace.pk handoff.pk %}">Edit deal details</a>{% endif %}
 </header>
+<nav class="tabs" aria-label="Draft sections"><a href="{% url 'scope_matrix' workspace.pk handoff.pk %}">Scope matrix</a><a href="{% url 'readiness' workspace.pk handoff.pk %}">Check readiness</a></nav>
 {% if missing %}
 <section class="notice" aria-labelledby="missing-label"><h3 id="missing-label">Missing deal details</h3>
     <ul>{% for field, label in missing %}<li>{% if can_assign %}<a href="{% url 'handoff_edit' workspace.pk handoff.pk %}#id_{{ field }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</li>{% endfor %}</ul>
