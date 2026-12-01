@@ -1,5 +1,25 @@
-<nav aria-label="Workspace navigation" class="tabs"><a href="{% url 'workspace' workspace.pk %}"
-                                                       {% if active == 'handoffs' %}aria-current="page"{% endif %}>Handoffs</a>
-<a href="{% url 'review_queue' workspace.pk %}" {% if active == 'reviews' %}aria-current="page"{% endif %}>Review queue</a>
-{% if member.is_admin %}<a href="{% url 'people' workspace.pk %}"
-                           {% if active == 'people' %}aria-current="page"{% endif %}>People &amp; accounts</a><a href="{% url 'retention' workspace.pk %}" {% if active == 'retention' %}aria-current="page"{% endif %}>Evidence retention</a>{% endif %}</nav>
+<aside class="rail">
+    <details class="workspace-menu" open{% if route == 'workspace' %} data-workspace-index{% endif %}>
+        <summary>
+            <span class="monogram" aria-hidden="true">{{ workspace.name|first|upper }}</span>
+            <span class="workspace-label"><small>Workspace<span class="on-compact"> navigation</span></small><strong>{{ workspace.name }}</strong></span>
+            <span class="chevron" aria-hidden="true"></span>
+        </summary>
+        <nav class="rail-links" aria-label="Workspace navigation">
+            <a href="{% url 'workspace' workspace.pk %}" {% if route == 'workspace' %}aria-current="page"{% elif route != 'review_queue' and route != 'people' and back != 'people' and route != 'retention' and not error_page and not member.is_guest %}aria-current="location"{% endif %}>
+                <span class="nav-icon" aria-hidden="true">▤</span>Handoffs
+            </a>
+            <a href="{% url 'review_queue' workspace.pk %}" {% if route == 'review_queue' %}aria-current="page"{% elif member.is_guest and route != 'workspace' and not error_page %}aria-current="location"{% endif %}>
+                <span class="nav-icon" aria-hidden="true">✓</span>Review queue
+            </a>
+            {% if member.is_admin %}
+                <a href="{% url 'people' workspace.pk %}" {% if route == 'people' %}aria-current="page"{% elif back == 'people' %}aria-current="location"{% endif %}>
+                    <span class="nav-icon" aria-hidden="true">◎</span>People &amp; accounts
+                </a>
+                <a href="{% url 'retention' workspace.pk %}" {% if route == 'retention' %}aria-current="page"{% endif %}>
+                    <span class="nav-icon" aria-hidden="true">◷</span>Evidence retention
+                </a>
+            {% endif %}
+        </nav>
+    </details>
+</aside>

@@ -1,3 +1,4 @@
 {% extends "handoff/base.html" %}
 {% block title %}Access restricted{% endblock %}
-{% block content %}<h1>Access restricted</h1><p>Your role does not give you access to this page.</p><a href="{% url 'home' %}">Return to workspaces</a>{% endblock %}
+{% block crumb %}<span aria-hidden="true">/</span><span aria-current="page">Access restricted</span>{% endblock %}
+{% block content %}<section class="message-panel"><small>HTTP 403</small><h1>Access restricted</h1><p>Your role does not give you access to this page.</p><a class="btn" href="{% url 'home' %}">Return to workspaces</a></section>{% endblock %}

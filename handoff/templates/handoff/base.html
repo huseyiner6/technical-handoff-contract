@@ -1,30 +1,40 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{% block title %}Workspaces{% endblock %} · Technical Handoff Contract</title>
-        <link rel="stylesheet" href="{% static 'handoff/app.css' %}">
-    </head>
-    <body>
-        <a class="skip" href="#main">Skip to content</a>
-        <header class="mast">
-            <div class="mast-inner">
-                <a class="brand"
-                   href="{% url 'home' %}"
-                   aria-label="Technical Handoff Contract home"><span class="mark" aria-hidden="true"></span>Handoff <strong>Contract</strong></a>
-            {% if request.user.is_authenticated %}<div class="session"><span class="avatar" aria-hidden="true">{{ request.user.get_short_name|default:request.user.username|first|upper }}</span><span class="session-name">{{ request.user.get_short_name|default:request.user.username }}</span>
-                <form method="post"
-                      action="{% url 'logout' %}">{% csrf_token %}<button class="bare" type="submit">Sign out</button></form></div>{% endif %}
-        </div>
-    </header>
-    <main id="main"
-          tabindex="-1"
-          class="{% block mainclass %}page{% endblock %}">
-        {% if request.user.is_authenticated %}<nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'home' %}">Workspaces</a>{% if workspace %}<span aria-hidden="true">/</span><a href="{% url 'workspace' workspace.pk %}">{{ workspace.name }}</a>{% endif %}{% block crumb %}{% endblock %}</nav>{% endif %}
-        {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
-        {% block content %}{% endblock %}
-    </main>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Workspaces{% endblock %} · Technical Handoff Contract</title>
+    <link rel="stylesheet" href="{% static 'handoff/app.css' %}">
+    {% if member %}<script src="{% static 'handoff/workspace-nav.js' %}" defer></script>{% endif %}
+</head>
+<body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="app-frame{% if member %} workspace-frame{% endif %}">
+        <header class="brand-area">
+            <a class="brand" href="{% url 'home' %}" aria-label="Technical Handoff Contract home">
+                <span class="mark" aria-hidden="true"></span><strong>Technical<br>Handoff Contract</strong>
+            </a>
+        </header>
+        {% if request.user.is_authenticated %}
+            <div class="session">
+                <span class="avatar" aria-hidden="true">{{ request.user.get_short_name|default:request.user.username|first|upper }}</span>
+                <span class="identity"><strong class="session-name">{{ request.user.get_short_name|default:request.user.username }}</strong>
+                    {% if member %}<small>{{ member.get_role_display }}</small>{% endif %}
+                </span>
+                <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="bare" type="submit">Sign out</button></form>
+            </div>
+            <nav class="crumbs" aria-label="Breadcrumb">
+                {% if request.resolver_match.url_name == "home" %}<span aria-current="page">Workspaces</span>{% else %}<a href="{% url 'home' %}">Workspaces</a>{% endif %}
+                {% if workspace %}<span aria-hidden="true">/</span><a href="{% url 'workspace' workspace.pk %}">{{ workspace.name }}</a>{% endif %}
+                {% block crumb %}{% endblock %}
+            </nav>
+        {% endif %}
+        {% if member %}{% include "handoff/workspace_nav.html" with route=request.resolver_match.url_name %}{% endif %}
+        <main id="main" tabindex="-1" class="{% block mainclass %}page{% endblock %}">
+            {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
 </body>
 </html>

@@ -1,9 +1,10 @@
 {% extends "handoff/base.html" %}
 {% block title %}Evidence retention{% endblock %}
-{% block content %}{% include "handoff/workspace_nav.html" with active="retention" %}
-<h1>Evidence retention</h1>
+{% block crumb %}<span aria-hidden="true">/</span><span aria-current="page">Evidence retention</span>{% endblock %}
+{% block content %}<div class="form-page">
+<header class="heading-line"><div><small>{{ workspace.name }}</small><h1>Evidence retention</h1></div></header>
 <section class="panel"><form method="post">{% csrf_token %}{% include "handoff/fields.html" %}
 <button class="btn primary" name="action" value="save">Save retention settings</button></form></section>
 {% if workspace.raw_retention_days %}<section class="panel"><h2>Apply retention</h2><p>Remove raw captures at least {{ workspace.raw_retention_days }} days old across this workspace. Published excerpts and dated provenance remain available.</p>
 <form method="post">{% csrf_token %}<button class="btn" name="action" value="apply">Remove expired raw captures</button></form></section>{% endif %}
-{% endblock %}
+</div>{% endblock %}

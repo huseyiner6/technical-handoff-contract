@@ -1,3 +1,4 @@
 {% extends "handoff/base.html" %}
 {% block title %}Page unavailable{% endblock %}
-{% block content %}<h1>Page unavailable</h1><p>This page could not be found for your account.</p><a href="{% url 'home' %}">Return to workspaces</a>{% endblock %}
+{% block crumb %}<span aria-hidden="true">/</span><span aria-current="page">Page unavailable</span>{% endblock %}
+{% block content %}<section class="message-panel"><small>HTTP 404</small><h1>Page unavailable</h1><p>This page could not be found for your account.</p><a class="btn" href="{% url 'home' %}">Return to workspaces</a></section>{% endblock %}

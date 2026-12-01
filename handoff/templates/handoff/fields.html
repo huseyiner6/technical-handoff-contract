@@ -2,7 +2,7 @@
 {% for field in form.hidden_fields %}{{ field }}{% if field.errors %}<div role="alert" class="form-errors">{{ field.errors }}</div>{% endif %}{% endfor %}
 {% for field in form.visible_fields %}
     <div class="field{% if field.errors %} invalid{% endif %}" data-field="{{ field.name }}">
-        {% if field.use_fieldset %}<fieldset><legend>{{ field.label }}</legend>{{ field }}</fieldset>
+        {% if field.use_fieldset %}<fieldset{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}><legend>{{ field.label }}</legend>{{ field }}</fieldset>
         {% elif field.field.widget.input_type == "checkbox" %}<div class="check-label">{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label></div>
         {% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
         {% if field.help_text %}<div class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}

@@ -10,6 +10,16 @@ def memberships_for(actor):
     return Membership.objects.select_related("workspace", "user", "account").filter(user=actor)
 
 
+def workspace_shell_for_error(request):
+    """Recover only the viewer's own workspace navigation on a failed deep link."""
+    match = request.resolver_match
+    workspace_id = match.kwargs.get("workspace_id") if match else None
+    if not workspace_id or not request.user.is_authenticated:
+        return {}
+    member = memberships_for(request.user).filter(workspace_id=workspace_id).first()
+    return {"member": member, "workspace": member.workspace, "error_page": True} if member else {}
+
+
 def workspace_member(actor, workspace_id, *, admin=False):
     membership = get_object_or_404(memberships_for(actor), workspace_id=workspace_id)
     if admin and not membership.is_admin:

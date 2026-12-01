@@ -5,7 +5,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from .access import memberships_for, workspace_member
+from .access import memberships_for, workspace_member, workspace_shell_for_error
 from .deal_views import workspace_list
 from .forms import AccountForm, LocalUserForm, MembershipForm, WorkspaceForm
 from .models import ContractVersion, Membership, ReviewDecision
@@ -100,3 +100,11 @@ def create_account(request, workspace_id):
     return render(request, "handoff/form.html", {"member": member, "workspace": member.workspace,
                                                   "form": form, "title": "Add customer account",
                                                   "action": "Create account", "back": "people"})
+
+
+def permission_denied(request, exception):
+    return render(request, "403.html", workspace_shell_for_error(request), status=403)
+
+
+def page_not_found(request, exception):
+    return render(request, "404.html", workspace_shell_for_error(request), status=404)

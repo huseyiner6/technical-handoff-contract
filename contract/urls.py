@@ -4,6 +4,9 @@ from django.urls import path
 from handoff import deal_views, delivery_views, review_views, scope_views, views
 from handoff.forms import LocalAuthenticationForm
 
+handler403 = views.permission_denied
+handler404 = views.page_not_found
+
 urlpatterns = [
     path("", views.home, name="home"),
     path("sign-in/", LoginView.as_view(template_name="handoff/auth.html", authentication_form=LocalAuthenticationForm, redirect_authenticated_user=True), name="login"),

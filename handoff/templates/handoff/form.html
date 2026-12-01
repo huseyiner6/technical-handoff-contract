@@ -1,7 +1,7 @@
 {% extends "handoff/base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block crumb %}<span aria-hidden="true">/</span> {{ title }}{% endblock %}
-{% block content %}<div class="form-page"><h1>{{ title }}</h1>
+{% block content %}<div class="form-page"><header class="heading-line"><h1>{{ title }}</h1></header>
     <form class="panel" method="post">
         {% csrf_token %}
         {% include "handoff/fields.html" %}

@@ -11,7 +11,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from .amendments import ChangeRequestForm, version_changes
-from .access import can_assign_team, draft_for, workspace_member
+from .access import can_assign_team, draft_for, workspace_member, workspace_shell_for_error
 from .deal_forms import MemberChoice
 from .drafts import StaleDraft, advance_draft, record_event
 from .models import ChangeRequest, ContractVersion, Membership, ReviewDecision
@@ -21,7 +21,8 @@ from .snapshots import review_items, shared_snapshot
 
 
 def notice(request, title, message, status=409, *, reload_url=None):
-    return render(request, "handoff/review_notice.html", {"title": title, "message": message, "reload_url": reload_url}, status=status)
+    context = {**workspace_shell_for_error(request), "title": title, "message": message, "reload_url": reload_url}
+    return render(request, "handoff/review_notice.html", context, status=status)
 
 
 def closed_draft_conflict(request, handoff):
@@ -48,7 +49,7 @@ def submit_candidate(request, workspace_id, handoff_id):
         version = submit(request.user, workspace_id, handoff_id, form.cleaned_data["expected_revision"])
     except BlockedSubmission as exc:
         member, handoff = draft_for(request.user, workspace_id, handoff_id)
-        return render(request, "handoff/submission_blocked.html", {"workspace": member.workspace, "handoff": handoff,
+        return render(request, "handoff/submission_blocked.html", {"member": member, "workspace": member.workspace, "handoff": handoff,
                       "blockers": exc.blockers, "can_edit": True}, status=422)
     except (StaleDraft, ReviewConflict) as exc:
         return notice(request, "Submission unavailable", str(exc), reload_url=reverse("handoff_detail", args=[workspace_id, handoff_id]))
@@ -62,7 +63,7 @@ def draft_preview(request, workspace_id, handoff_id):
     if not handoff.draft_open:
         raise Http404
     shared = shared_snapshot(handoff)
-    context = {"workspace": member.workspace, "shared": shared, "preview": True, "handoff_id": handoff_id,
+    context = {"member": member, "workspace": member.workspace, "shared": shared, "preview": True, "handoff_id": handoff_id,
                "draft_revision": handoff.revision}
     if handoff.pending_change:
         parent = handoff.current_version

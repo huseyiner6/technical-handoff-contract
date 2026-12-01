@@ -110,3 +110,15 @@ class FoundationTests(TestCase):
         existing.refresh_from_db()
         self.assertTrue(existing.check_password("Local-Rock-84"))
         self.assertFalse(Workspace.objects.exists())
+
+    def test_error_navigation_uses_only_an_existing_viewer_membership(self):
+        seed()
+        northline = Workspace.objects.get(fixture_key="northline-example")
+        other = Workspace.objects.get(fixture_key="isolation-example")
+        self.client.force_login(northline.memberships.get(user__username="demo.priya").user)
+        restricted = self.client.get(reverse("people", args=[northline.pk]))
+        self.assertContains(restricted, reverse("review_queue", args=[northline.pk]), status_code=403)
+        self.assertNotContains(restricted, reverse("retention", args=[northline.pk]), status_code=403)
+        missing = self.client.get(reverse("workspace", args=[other.pk]))
+        self.assertNotContains(missing, other.name, status_code=404)
+        self.assertNotContains(missing, 'class="workspace-menu"', status_code=404)
